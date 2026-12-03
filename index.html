@@ -836,7 +836,7 @@
       </section>
 
       <!-- ===================================================================
-           VISTA 3: MAPA DE RUTA (LEAFLET + LINKS DE UBICACIÓN)
+           VISTA 3: MAPA DE RUTA (MARCAR BODEGAS EN EL MAPA + LINKS + GPS)
            =================================================================== -->
       <section id="vista-mapa" class="vista-seccion hidden space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -845,7 +845,7 @@
               Mapa de Ruta y Ubicaciones
             </h2>
             <p class="text-xs text-tierra-600">
-              Marcadores de bodegas con ubicación registrada y acceso directo a Google Maps.
+              Elige una bodega y toca directamente sobre el mapa (o usa tu GPS) para marcar su ubicación.
             </p>
           </div>
           <select
@@ -854,6 +854,45 @@
           >
             <option value="TODAS">Todas las zonas</option>
           </select>
+        </div>
+
+        <!-- Barra interactiva para marcar ubicación de una bodega en el mapa -->
+        <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div class="sm:col-span-6">
+              <label for="selectBodegaMarcarMapa" class="block text-xs font-bold text-tierra-800 mb-1">
+                Bodega a marcar en el mapa
+              </label>
+              <select
+                id="selectBodegaMarcarMapa"
+                class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+              >
+                <option value="">Sin bodegas registradas</option>
+              </select>
+            </div>
+
+            <div class="sm:col-span-6 flex flex-wrap gap-2">
+              <button
+                type="button"
+                id="btnModoMarcarMapa"
+                data-action="toggle-modo-marcar-mapa"
+                class="flex-1 py-2.5 px-3.5 rounded-2xl bg-terracota-600 hover:bg-terracota-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer"
+              >
+                Marcar tocando mapa: ON
+              </button>
+              <button
+                type="button"
+                data-action="marcar-bodega-gps"
+                class="py-2.5 px-3.5 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer"
+              >
+                Marcar con mi GPS
+              </button>
+            </div>
+          </div>
+
+          <div id="ayudaMarcadoMapa" class="rounded-2xl bg-crema-100 border border-tierra-200 px-3.5 py-2 text-[11px] font-semibold text-tierra-700">
+            Modo marcar activo: toca cualquier punto del mapa para guardar ahí la ubicación de la bodega seleccionada.
+          </div>
         </div>
 
         <div class="bg-crema-50 rounded-3xl p-3 sm:p-4 border border-tierra-200 shadow-md space-y-3">
@@ -1040,6 +1079,7 @@
     let clienteModalWAId = null;
     let mapaLeafletInstance = null;
     let capaMarcadoresLeaflet = null;
+    let modoMarcarEnMapa = true;
 
     let firebaseAppInstance = null;
     let firebaseAuthInstance = null;
@@ -2493,6 +2533,100 @@
       }).join('');
     }
 
+    function poblarSelectorBodegasMapa(clientesVisibles) {
+      const sel = document.getElementById('selectBodegaMarcarMapa');
+      if (!sel) return;
+      const prev = sel.value;
+      const listaBase = Array.isArray(clientesVisibles) && clientesVisibles.length > 0
+        ? clientesVisibles
+        : estadoApp.clientes;
+
+      if (listaBase.length === 0) {
+        sel.innerHTML = '<option value="">Primero crea una bodega en Clientes</option>';
+        return;
+      }
+
+      sel.innerHTML = listaBase.map((c) => {
+        const tieneUb = Boolean(obtenerLinkUbicacionCliente(c));
+        return `<option value="${escaparHTML(c.id)}">${escaparHTML(c.nombre)} (${escaparHTML(c.zona || 'General')})${tieneUb ? ' · Marcada' : ' · Sin marca'}</option>`;
+      }).join('');
+
+      if (prev && Array.from(sel.options).some((o) => o.value === prev)) {
+        sel.value = prev;
+      }
+    }
+
+    function actualizarEstadoVisualModoMapa() {
+      const btn = document.getElementById('btnModoMarcarMapa');
+      const ayuda = document.getElementById('ayudaMarcadoMapa');
+      const cliId = document.getElementById('selectBodegaMarcarMapa')?.value || '';
+      const cli = estadoApp.clientes.find((c) => c.id === cliId);
+
+      if (btn) {
+        btn.textContent = modoMarcarEnMapa ? 'Marcar tocando mapa: ON' : 'Marcar tocando mapa: OFF';
+        btn.className = modoMarcarEnMapa
+          ? 'flex-1 py-2.5 px-3.5 rounded-2xl bg-terracota-600 hover:bg-terracota-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer'
+          : 'flex-1 py-2.5 px-3.5 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold transition cursor-pointer';
+      }
+
+      if (ayuda) {
+        if (!cli) {
+          ayuda.textContent = 'Crea o selecciona una bodega para marcar su ubicación directamente en el mapa.';
+        } else if (modoMarcarEnMapa) {
+          ayuda.textContent = `Modo marcar activo: toca en el mapa donde queda "${cli.nombre}" para guardar su ubicación.`;
+        } else {
+          ayuda.textContent = `Modo navegar activo (tocar el mapa no cambia pines). Seleccionada: "${cli.nombre}".`;
+        }
+      }
+    }
+
+    async function asignarCoordenadasABodega(clienteId, lat, lng, origenLabel = 'mapa') {
+      if (!clienteId) {
+        mostrarToast('Selecciona primero una bodega para marcar su ubicación.', 'error');
+        return;
+      }
+      const idx = estadoApp.clientes.findIndex((c) => c.id === clienteId);
+      if (idx === -1) {
+        mostrarToast('Bodega no encontrada.', 'error');
+        return;
+      }
+
+      const latNum = Number(Number(lat).toFixed(6));
+      const lngNum = Number(Number(lng).toFixed(6));
+      const linkMaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latNum + ',' + lngNum)}`;
+
+      estadoApp.clientes[idx] = {
+        ...estadoApp.clientes[idx],
+        lat: latNum,
+        lng: lngNum,
+        linkUbicacion: linkMaps
+      };
+      registrarBitacoraCliente(estadoApp.clientes[idx], `Marcó ubicación en el mapa (${origenLabel}: ${latNum}, ${lngNum})`);
+      await persistirCambios(`Ubicación guardada para "${estadoApp.clientes[idx].nombre}".`);
+    }
+
+    function marcarBodegaSeleccionadaConGPS() {
+      const cliId = document.getElementById('selectBodegaMarcarMapa')?.value || '';
+      if (!cliId) {
+        mostrarToast('Selecciona primero una bodega en la lista.', 'error');
+        return;
+      }
+      if (!navigator.geolocation) {
+        mostrarToast('Este dispositivo o navegador no soporta GPS.', 'error');
+        return;
+      }
+      mostrarToast('Obteniendo ubicación GPS para marcar la bodega...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          asignarCoordenadasABodega(cliId, pos.coords.latitude, pos.coords.longitude, 'GPS');
+        },
+        () => {
+          mostrarToast('No se pudo obtener el GPS. Revisa los permisos de ubicación.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
     function renderMapaYListaGPS() {
       poblarSelectoresZona();
       const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
@@ -2503,6 +2637,9 @@
         if (zonaSel !== 'TODAS' && (c.zona || 'General') !== zonaSel) return false;
         return true;
       });
+
+      poblarSelectorBodegasMapa(clientesFiltrados);
+      actualizarEstadoVisualModoMapa();
 
       const conUbicacion = clientesFiltrados.filter((c) => Boolean(obtenerLinkUbicacionCliente(c)));
       const conCoords = conUbicacion.filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
@@ -2520,6 +2657,16 @@
               attribution: '&copy; OpenStreetMap'
             }).addTo(mapaLeafletInstance);
             capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+
+            mapaLeafletInstance.on('click', (ev) => {
+              if (!modoMarcarEnMapa) return;
+              const cliIdActual = document.getElementById('selectBodegaMarcarMapa')?.value || '';
+              if (!cliIdActual) {
+                mostrarToast('Primero crea o selecciona una bodega para marcarla en el mapa.', 'error');
+                return;
+              }
+              asignarCoordenadasABodega(cliIdActual, ev.latlng.lat, ev.latlng.lng, 'toque en mapa');
+            });
           }
 
           capaMarcadoresLeaflet.clearLayers();
@@ -2967,6 +3114,13 @@
         case 'fecha-todas':
           renderVentasPorFecha('');
           break;
+        case 'toggle-modo-marcar-mapa':
+          modoMarcarEnMapa = !modoMarcarEnMapa;
+          actualizarEstadoVisualModoMapa();
+          break;
+        case 'marcar-bodega-gps':
+          marcarBodegaSeleccionadaConGPS();
+          break;
       }
     });
 
@@ -3017,6 +3171,12 @@
         const inp = document.getElementById('filtroFechaExacta');
         if (inp) inp.value = val;
         renderVentasPorFecha();
+      } else if (target.id === 'selectBodegaMarcarMapa') {
+        actualizarEstadoVisualModoMapa();
+        const cli = estadoApp.clientes.find((c) => c.id === target.value);
+        if (cli && Number.isFinite(cli.lat) && Number.isFinite(cli.lng) && mapaLeafletInstance) {
+          mapaLeafletInstance.setView([cli.lat, cli.lng], Math.max(mapaLeafletInstance.getZoom(), 15));
+        }
       }
     });
 
