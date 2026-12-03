@@ -1535,6 +1535,16 @@
 
         onAuthStateChanged(firebaseAuthInstance, (user) => {
           if (user && user.email) {
+            try {
+              const mapa = JSON.parse(localStorage.getItem('la_colmena_usuarios_offline_v1') || '{}') || {};
+              const prev = mapa[user.email.toLowerCase()] || {};
+              mapa[user.email.toLowerCase()] = {
+                email: user.email,
+                uid: user.uid,
+                pass: prev.pass || ''
+              };
+              localStorage.setItem('la_colmena_usuarios_offline_v1', JSON.stringify(mapa));
+            } catch (e) {}
             window.abrirAppConUsuario({ email: user.email, uid: user.uid, tipo: 'nube' }, false);
           }
         });
@@ -1715,11 +1725,60 @@
         return;
       }
 
+      const emailNorm = email.toLowerCase();
+      const USUARIOS_CACHE_KEY = 'la_colmena_usuarios_offline_v1';
+
+      function leerUsuariosCache() {
+        try {
+          return JSON.parse(localStorage.getItem(USUARIOS_CACHE_KEY) || '{}') || {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function guardarUsuarioCache(em, uid, pass) {
+        try {
+          const mapa = leerUsuariosCache();
+          mapa[em.toLowerCase()] = {
+            email: em,
+            uid: uid || ('offline_' + em.toLowerCase()),
+            pass: btoa(unescape(encodeURIComponent(pass || '')))
+          };
+          localStorage.setItem(USUARIOS_CACHE_KEY, JSON.stringify(mapa));
+        } catch (e) {}
+      }
+
+      const sinConexion = (typeof navigator !== 'undefined' && navigator.onLine === false) || !firebaseAuthInstance;
+
+      if (sinConexion) {
+        const mapa = leerUsuariosCache();
+        const guardado = mapa[emailNorm];
+        const passB64 = btoa(unescape(encodeURIComponent(password)));
+        if (guardado && guardado.pass === passB64) {
+          window.abrirAppConUsuario({
+            email: guardado.email || email,
+            uid: guardado.uid,
+            tipo: 'nube'
+          }, true);
+          mostrarToast('Abierto sin internet con tu sesión guardada. Al volver la señal se sincronizará.', 'info');
+          return;
+        }
+        if (errEl) {
+          errEl.textContent = guardado
+            ? 'Contraseña incorrecta para la cuenta guardada sin internet.'
+            : 'Sin internet solo puedes abrir un usuario que ya haya iniciado sesión antes en este teléfono, o entrar en Modo Local.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
       try {
         const { signInWithEmailAndPassword, createUserWithEmailAndPassword } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
         const cred = modoRegistroAuth
           ? await createUserWithEmailAndPassword(firebaseAuthInstance, email, password)
           : await signInWithEmailAndPassword(firebaseAuthInstance, email, password);
+
+        guardarUsuarioCache(cred.user.email || email, cred.user.uid, password);
 
         window.abrirAppConUsuario({
           email: cred.user.email || email,
@@ -1727,6 +1786,22 @@
           tipo: 'nube'
         }, true);
       } catch (err) {
+        const code = err?.code || '';
+        const esErrorRed = code === 'auth/network-request-failed' || (typeof navigator !== 'undefined' && navigator.onLine === false);
+        if (esErrorRed) {
+          const mapa = leerUsuariosCache();
+          const guardado = mapa[emailNorm];
+          const passB64 = btoa(unescape(encodeURIComponent(password)));
+          if (guardado && guardado.pass === passB64) {
+            window.abrirAppConUsuario({
+              email: guardado.email || email,
+              uid: guardado.uid,
+              tipo: 'nube'
+            }, true);
+            mostrarToast('Sin señal de internet: abierto con tu usuario guardado en este teléfono.', 'info');
+            return;
+          }
+        }
         let msg = err?.message || 'No se pudo autenticar.';
         if (window.location.protocol === 'file:' || window.location.protocol === 'content:') {
           msg = 'En archivos abiertos directamente desde el teléfono (content:// o file://) el inicio de sesión con correo puede bloquearse. Usa "Entrar en Modo Local (sin nube)" o sube la app a un enlace https://.';
@@ -3649,53 +3724,14 @@
       }
     });
 
-    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      const swScript = `
-        const CACHE_NAME = 'la-colmena-pwa-v2';
-        self.addEventListener('install', (e) => {
-          e.waitUntil((async () => {
-            try {
-              const cache = await caches.open(CACHE_NAME);
-              await cache.addAll([self.registration.scope]);
-            } catch (err) {}
-            await self.skipWaiting();
-          })());
-        });
-        self.addEventListener('activate', (e) => {
-          e.waitUntil((async () => {
-            try {
-              const keys = await caches.keys();
-              await Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)));
-              await self.clients.claim();
-            } catch (err) {}
-          })());
-        });
-        self.addEventListener('fetch', (event) => {
-          if (event.request.method !== 'GET') return;
-          const url = new URL(event.request.url);
-          if (url.origin !== self.location.origin) return;
-          event.respondWith((async () => {
-            const cache = await caches.open(CACHE_NAME);
-            try {
-              const resp = await fetch(event.request);
-              if (resp && resp.ok) {
-                cache.put(event.request, resp.clone());
-              }
-              return resp;
-            } catch (err) {
-              const cached = await cache.match(event.request);
-              if (cached) return cached;
-              const rootCached = await cache.match(self.registration.scope);
-              if (rootCached) return rootCached;
-              throw err;
-            }
-          })());
-        });
-      `;
-      const swBlob = new Blob([swScript], { type: 'application/javascript' });
-      const swUrl = URL.createObjectURL(swBlob);
-      navigator.serviceWorker.register(swUrl).catch(() => {});
-    }
+    (async function cachearPaginaParaOffline() {
+      try {
+        if ('caches' in window && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+          const cache = await window.caches.open('la-colmena-offline-v3');
+          await cache.add(window.location.href).catch(() => {});
+        }
+      } catch (e) {}
+    })();
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', arrancarAppSegura);
