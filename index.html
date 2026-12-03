@@ -1,0 +1,2725 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>La Colmena — Ventas, Bodegas, Mapa y Cobros</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Leaflet CSS y JS para Mapa de Ruta -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""
+  />
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+    crossorigin=""
+  ></script>
+
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    // Configuración de colores cálidos y tipografía para La Colmena
+    if (typeof tailwind !== 'undefined') {
+      tailwind.config = {
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            },
+            colors: {
+              tierra: {
+                950: '#1F110B',
+                900: '#2E1A12',
+                800: '#46281C',
+                700: '#633A29',
+                600: '#824E38',
+                300: '#D7BFB0',
+                200: '#E9D9CE',
+                100: '#F6EDE6',
+              },
+              crema: {
+                50: '#FFFDF9',
+                100: '#FBF5EE',
+                200: '#F2E7DA',
+              },
+              terracota: {
+                700: '#9E3E26',
+                600: '#BE4D31',
+                500: '#D46043',
+                100: '#FCECE8',
+              },
+              salvia: {
+                700: '#1F6347',
+                600: '#287D5A',
+                500: '#359B70',
+                100: '#E3F5EC',
+              },
+              miel: {
+                600: '#B56E1E',
+                100: '#FDF3E3',
+              }
+            }
+          }
+        }
+      };
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #FBF5EE;
+      color: #2E1A12;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+    button, [role="button"], a, input, select, textarea {
+      touch-action: manipulation;
+    }
+    #mapaGeneralLeaflet {
+      height: 320px;
+      width: 100%;
+      z-index: 10;
+    }
+    @media (min-width: 768px) {
+      #mapaGeneralLeaflet {
+        height: 400px;
+      }
+    }
+  </style>
+  <meta name="theme-color" content="#2E1A12" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="La Colmena" />
+  <link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjogIkxhIENvbG1lbmEiLCAic2hvcnRfbmFtZSI6ICJMYSBDb2xtZW5hIiwgInN0YXJ0X3VybCI6ICIuIiwgImRpc3BsYXkiOiAic3RhbmRhbG9uZSIsICJiYWNrZ3JvdW5kX2NvbG9yIjogIiNGQkY1RUUiLCAidGhlbWVfY29sb3IiOiAiIzJFMUExMiIsICJpY29ucyI6IFt7InNyYyI6ICJkYXRhOmltYWdlL3N2Zyt4bWwsJTNDc3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDE5MiAxOTInJTNFJTNDcmVjdCB3aWR0aD0nMTkyJyBoZWlnaHQ9JzE5Micgcng9JzQwJyBmaWxsPSclMjMyRTFBMTInLyUzRSUzQ3BvbHlnb24gcG9pbnRzPSc5NiwzNCAxNTAsNjUgMTUwLDEyNyA5NiwxNTggNDIsMTI3IDQyLDY1JyBmaWxsPSdub25lJyBzdHJva2U9JyUyM0ZGRkRGOScgc3Ryb2tlLXdpZHRoPScxMCcvJTNFJTNDY2lyY2xlIGN4PSc5NicgY3k9Jzk2JyByPScyMCcgZmlsbD0nJTIzQkU0RDMxJy8lM0UlM0Mvc3ZnJTNFIiwgInNpemVzIjogIjE5MngxOTIiLCAidHlwZSI6ICJpbWFnZS9zdmcreG1sIiwgInB1cnBvc2UiOiAiYW55IG1hc2thYmxlIn1dfQ==" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%232E1A12'/%3E%3Cpolygon points='90,32 140,61 140,119 90,148 40,119 40,61' fill='none' stroke='%23FFFDF9' stroke-width='9'/%3E%3Ccircle cx='90' cy='90' r='18' fill='%23BE4D31'/%3E%3C/svg%3E" />
+</head>
+<body class="min-h-screen flex flex-col bg-crema-100 text-tierra-900">
+
+  <!-- =====================================================================
+       PANTALLA DE ACCESO + MODO LOCAL INMEDIATO + CONFIGURACIÓN FIREBASE
+       ===================================================================== -->
+  <div id="pantallaAcceso" class="min-h-screen flex flex-col justify-center items-center px-3 sm:px-5 py-6 bg-crema-100">
+    <div class="max-w-lg w-full space-y-4">
+
+      <!-- Tarjeta Principal de Acceso -->
+      <div class="bg-crema-50 rounded-3xl p-5 sm:p-7 border border-tierra-200 shadow-lg space-y-5">
+        <div class="flex items-center gap-3.5">
+          <div class="w-14 h-14 rounded-2xl bg-tierra-900 text-crema-50 flex items-center justify-center shadow-sm shrink-0">
+            <!-- Ícono SVG de La Colmena -->
+            <svg class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+              <path d="M12 12l8-4.5" />
+              <path d="M12 12v9" />
+              <path d="M12 12L4 7.5" />
+            </svg>
+          </div>
+          <div>
+            <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-miel-100 text-miel-600 mb-1">
+              REPOSTERÍA Y RUTA
+            </span>
+            <h1 class="text-xl sm:text-2xl font-extrabold text-tierra-900 leading-tight">
+              La Colmena
+            </h1>
+            <p class="text-xs sm:text-sm text-tierra-600">
+              Ventas en ruta, bodegas, GPS, cobros y Pago Móvil.
+            </p>
+          </div>
+        </div>
+
+        <!-- Estado de Conexión Actual -->
+        <div id="estadoConexionLogin" class="rounded-2xl px-3.5 py-2.5 text-xs font-semibold bg-miel-100 text-miel-600 border border-miel-600/25">
+          <span id="textoEstadoConexionLogin">Modo Local listo para usar sin nube (puedes activar Firebase abajo cuando quieras).</span>
+        </div>
+
+        <!-- Acceso Rápido en Modo Local (sin nube) -->
+        <button
+          type="button"
+          data-action="entrar-modo-local"
+          class="w-full py-3.5 px-4 rounded-2xl bg-salvia-600 hover:bg-salvia-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
+        >
+          <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+            <rect x="6" y="2" width="12" height="20" rx="2" />
+            <line x1="11" y1="18" x2="13" y2="18" />
+          </svg>
+          <span>Entrar en Modo Local (sin nube)</span>
+        </button>
+
+        <div class="relative flex items-center py-0.5">
+          <div class="flex-grow border-t border-crema-200"></div>
+          <span class="px-3 text-[11px] font-bold uppercase tracking-wider text-tierra-600">o con correo y contraseña</span>
+          <div class="flex-grow border-t border-crema-200"></div>
+        </div>
+
+        <!-- Formulario Correo y Contraseña -->
+        <form id="formAuth" data-action="submit-auth" class="space-y-3.5">
+          <div>
+            <label for="inputAuthEmail" class="block text-xs font-bold text-tierra-800 mb-1">
+              Correo electrónico
+            </label>
+            <input
+              type="email"
+              id="inputAuthEmail"
+              autocomplete="email"
+              placeholder="Ej. ventas@lacolmena.com"
+              class="w-full rounded-2xl border border-tierra-200 bg-white px-4 py-3 text-sm text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+            />
+          </div>
+
+          <div>
+            <label for="inputAuthPassword" class="block text-xs font-bold text-tierra-800 mb-1">
+              Contraseña
+            </label>
+            <input
+              type="password"
+              id="inputAuthPassword"
+              autocomplete="current-password"
+              placeholder="Mínimo 6 caracteres"
+              class="w-full rounded-2xl border border-tierra-200 bg-white px-4 py-3 text-sm text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+            />
+          </div>
+
+          <div id="authErrorMsg" class="hidden rounded-2xl bg-terracota-100 text-terracota-700 border border-terracota-500/30 px-3.5 py-2.5 text-xs font-bold"></div>
+
+          <button
+            type="submit"
+            id="btnSubmitAuth"
+            class="w-full py-3.5 px-4 rounded-2xl bg-terracota-600 hover:bg-terracota-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition cursor-pointer"
+          >
+            Iniciar sesión con correo
+          </button>
+        </form>
+
+        <div class="flex items-center justify-between pt-1 text-xs">
+          <button
+            type="button"
+            id="btnAlternarModoAuth"
+            data-action="alternar-modo-auth"
+            class="font-bold text-tierra-800 hover:text-terracota-600 underline cursor-pointer py-1"
+          >
+            ¿No tienes cuenta? Crear cuenta con correo
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel Desplegable de Configuración Firebase -->
+      <div class="bg-crema-50 rounded-3xl border border-tierra-200 shadow-2xs overflow-hidden">
+        <button
+          type="button"
+          data-action="toggle-panel-firebase"
+          class="w-full px-5 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/60 transition cursor-pointer"
+        >
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-tierra-800 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M17.5 19H7a5 5 0 0 1-.4-9.97A7 7 0 0 1 20.3 9.2 4.5 4.5 0 0 1 17.5 19z" />
+            </svg>
+            <span class="text-xs sm:text-sm font-extrabold text-tierra-900">Configuración Firebase</span>
+          </div>
+          <span id="flechaPanelFirebase" class="text-xs font-extrabold text-tierra-700">▼</span>
+        </button>
+
+        <div id="panelFirebaseContenido" class="hidden px-5 pb-5 pt-2 border-t border-crema-200 space-y-3">
+          <p class="text-xs text-tierra-600 leading-relaxed">
+            Pega las 6 credenciales de tu proyecto Firebase para sincronizar en tiempo real entre varios teléfonos. Si no está configurado o ocurre un error, la app sigue funcionando en Modo Local.
+          </p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="fbApiKey" class="block text-[11px] font-bold text-tierra-800 mb-0.5">apiKey</label>
+              <input type="text" id="fbApiKey" placeholder="AIzaSy..." class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label for="fbAuthDomain" class="block text-[11px] font-bold text-tierra-800 mb-0.5">authDomain</label>
+              <input type="text" id="fbAuthDomain" placeholder="tu-proyecto.firebaseapp.com" class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label for="fbProjectId" class="block text-[11px] font-bold text-tierra-800 mb-0.5">projectId</label>
+              <input type="text" id="fbProjectId" placeholder="tu-proyecto-id" class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label for="fbStorageBucket" class="block text-[11px] font-bold text-tierra-800 mb-0.5">storageBucket</label>
+              <input type="text" id="fbStorageBucket" placeholder="tu-proyecto.appspot.com" class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label for="fbMessagingSenderId" class="block text-[11px] font-bold text-tierra-800 mb-0.5">messagingSenderId</label>
+              <input type="text" id="fbMessagingSenderId" placeholder="1234567890" class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs" />
+            </div>
+            <div>
+              <label for="fbAppId" class="block text-[11px] font-bold text-tierra-800 mb-0.5">appId</label>
+              <input type="text" id="fbAppId" placeholder="1:1234567890:web:abc123" class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs" />
+            </div>
+          </div>
+
+          <div id="estadoTestFirebase" class="rounded-xl bg-white px-3 py-2 text-[11px] font-semibold text-tierra-700 border border-crema-200">
+            Estado nube: No configurada (Modo Local activo).
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-2">
+              <button
+                type="button"
+                data-action="limpiar-firebase"
+                class="px-3 py-2 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
+              >
+                Limpiar
+              </button>
+              <button
+                type="button"
+                data-action="probar-firebase"
+                class="px-3 py-2 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold cursor-pointer"
+              >
+                Probar estado
+              </button>
+            </div>
+
+            <button
+              type="button"
+              data-action="guardar-firebase"
+              class="px-4 py-2.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold shadow-2xs cursor-pointer"
+            >
+              Guardar y activar Firebase
+            </button>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       APLICACIÓN PRINCIPAL DE LA COLMENA
+       ===================================================================== -->
+  <div id="appPrincipal" class="hidden min-h-screen flex flex-col">
+
+    <!-- CABECERA STICKY CON NAVEGACIÓN PRINCIPAL -->
+    <header class="sticky top-0 z-30 bg-tierra-900 text-crema-50 shadow-lg border-b border-tierra-700">
+      <div class="max-w-5xl mx-auto px-3 sm:px-5 py-3 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-terracota-600/30 border border-terracota-500/50 flex items-center justify-center shrink-0">
+            <svg class="w-5 h-5 text-crema-50" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
+              <circle cx="12" cy="12" r="2.5" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-crema-50 truncate">
+                La Colmena
+              </h1>
+              <span id="badgeModoSync" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-miel-100 text-miel-600 shrink-0">
+                Modo Local
+              </span>
+            </div>
+            <p id="lblUsuarioActivo" class="text-[11px] sm:text-xs text-tierra-300 truncate">
+              Sesión activa · La Colmena
+            </p>
+          </div>
+        </div>
+
+        <!-- Acciones rápidas: Exportar JSON, Importar JSON, Reiniciar limpio, Salir -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            data-action="exportar-json"
+            class="px-2.5 sm:px-3 py-2 rounded-xl bg-tierra-800 hover:bg-tierra-700 active:scale-95 text-crema-100 text-xs font-semibold border border-tierra-700 transition flex items-center gap-1 cursor-pointer"
+            title="Exportar respaldo JSON"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span class="hidden md:inline">Exportar JSON</span>
+          </button>
+
+          <label
+            class="px-2.5 sm:px-3 py-2 rounded-xl bg-tierra-800 hover:bg-tierra-700 active:scale-95 text-crema-100 text-xs font-semibold border border-tierra-700 transition flex items-center gap-1 cursor-pointer"
+            title="Importar respaldo JSON"
+          >
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="17 8 12 3 7 8" />
+              <line x1="12" y1="3" x2="12" y2="15" />
+            </svg>
+            <span class="hidden md:inline">Importar JSON</span>
+            <input
+              type="file"
+              id="inputImportarJSON"
+              accept=".json,application/json"
+              class="hidden"
+            />
+          </label>
+
+          <button
+            type="button"
+            data-action="abrir-reinicio"
+            class="px-2.5 py-2 rounded-xl bg-tierra-800 hover:bg-tierra-700 text-crema-100 text-xs font-bold border border-tierra-700 transition cursor-pointer"
+            title="Vaciar / reiniciar datos"
+          >
+            ↺
+          </button>
+
+          <button
+            type="button"
+            data-action="cerrar-sesion"
+            class="px-2.5 sm:px-3 py-2 rounded-xl bg-terracota-700/40 hover:bg-terracota-600 text-crema-50 text-xs font-bold border border-terracota-500/40 transition cursor-pointer"
+            title="Cerrar sesión"
+          >
+            Salir
+          </button>
+        </div>
+      </div>
+
+      <!-- 4 PESTAÑAS DE NAVEGACIÓN -->
+      <nav class="max-w-5xl mx-auto px-2 sm:px-5 pb-2.5 pt-0.5 grid grid-cols-4 gap-1.5" aria-label="Navegación principal">
+        <button
+          id="nav-clientes"
+          type="button"
+          data-action="cambiar-vista"
+          data-vista="clientes"
+          class="nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-crema-50 text-tierra-900 shadow-sm cursor-pointer"
+        >
+          <span>Clientes</span>
+        </button>
+
+        <button
+          id="nav-nueva-venta"
+          type="button"
+          data-action="cambiar-vista"
+          data-vista="nueva-venta"
+          class="nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
+        >
+          <span>Nueva Venta</span>
+        </button>
+
+        <button
+          id="nav-mapa"
+          type="button"
+          data-action="cambiar-vista"
+          data-vista="mapa"
+          class="nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
+        >
+          <span>Mapa Ruta</span>
+        </button>
+
+        <button
+          id="nav-productos"
+          type="button"
+          data-action="cambiar-vista"
+          data-vista="productos"
+          class="nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
+        >
+          <span>Productos</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- BANNER DE AVISOS / NOTIFICACIONES -->
+    <div id="toastBox" class="max-w-5xl w-full mx-auto px-3 sm:px-5 pt-3 hidden">
+      <div id="toastInner" class="rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 border shadow-sm">
+        <span id="toastMsg"></span>
+        <button type="button" data-action="cerrar-toast" class="px-1.5 py-0.5 rounded-lg font-extrabold opacity-75 hover:opacity-100 cursor-pointer">✕</button>
+      </div>
+    </div>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-5">
+
+      <!-- KPIs GLOBALES -->
+      <section aria-label="Resumen general de cuentas" class="grid grid-cols-3 gap-2.5 sm:gap-4">
+        <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-terracota-500/35 shadow-2xs">
+          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-terracota-600">
+            Por Cobrar
+          </div>
+          <div id="kpiDeudaTotal" class="text-lg sm:text-2xl font-extrabold text-terracota-600 mt-0.5">
+            $0.00
+          </div>
+          <div id="kpiClientesConDeuda" class="text-[11px] text-tierra-600 mt-0.5 truncate">
+            0 bodegas deben
+          </div>
+        </div>
+
+        <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-salvia-500/35 shadow-2xs">
+          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-salvia-600">
+            Cobrado
+          </div>
+          <div id="kpiCobradoTotal" class="text-lg sm:text-2xl font-extrabold text-salvia-600 mt-0.5">
+            $0.00
+          </div>
+          <div id="kpiTotalBodegas" class="text-[11px] text-tierra-600 mt-0.5 truncate">
+            0 bodegas activas
+          </div>
+        </div>
+
+        <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-tierra-200 shadow-2xs">
+          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-tierra-700">
+            Vendido
+          </div>
+          <div id="kpiVendidoTotal" class="text-lg sm:text-2xl font-extrabold text-tierra-900 mt-0.5">
+            $0.00
+          </div>
+          <div id="kpiItemsPendientes" class="text-[11px] text-tierra-600 mt-0.5 truncate">
+            0 ítems pendientes
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           VISTA 1: CLIENTES / BODEGAS
+           =================================================================== -->
+      <section id="vista-clientes" class="vista-seccion space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
+              Bodegas y Clientes en Ruta
+            </h2>
+            <p class="text-xs text-tierra-600">
+              Toca una bodega para ver su historial vertical, alternar Pagado/Pendiente o cobrar por WhatsApp.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-action="toggle-form-cliente"
+            class="w-full sm:w-auto px-4 py-3 rounded-2xl bg-terracota-600 hover:bg-terracota-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition cursor-pointer"
+          >
+            + Nueva Bodega
+          </button>
+        </div>
+
+        <!-- Formulario Desplegable Crear / Editar Bodega -->
+        <div id="contenedorFormCliente" class="hidden bg-crema-50 rounded-3xl p-4 sm:p-6 border border-tierra-200 shadow-md">
+          <div class="flex items-center justify-between mb-4">
+            <h3 id="tituloFormCliente" class="text-base font-extrabold text-tierra-900">
+              Registrar Nueva Bodega
+            </h3>
+            <button
+              type="button"
+              data-action="cancelar-form-cliente"
+              class="text-xs font-bold text-tierra-600 hover:text-tierra-900 px-2 py-1 rounded-lg cursor-pointer"
+            >
+              Cerrar ✕
+            </button>
+          </div>
+
+          <form id="formCliente" data-action="guardar-cliente" class="space-y-3.5">
+            <input type="hidden" id="clienteEditId" value="" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="cliNombre" class="block text-xs font-bold text-tierra-800 mb-1">
+                  Nombre de la Bodega / Cliente *
+                </label>
+                <input
+                  type="text"
+                  id="cliNombre"
+                  required
+                  placeholder="Ej. Bodega Mi Esperanza"
+                  class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+
+              <div>
+                <label for="cliZona" class="block text-xs font-bold text-tierra-800 mb-1">
+                  Zona / Ruta *
+                </label>
+                <input
+                  type="text"
+                  id="cliZona"
+                  required
+                  placeholder="Ej. Centro, Sabana, Ruta Norte"
+                  class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+
+              <div>
+                <label for="cliEncargado" class="block text-xs font-bold text-tierra-800 mb-1">
+                  Encargado / Dueño
+                </label>
+                <input
+                  type="text"
+                  id="cliEncargado"
+                  placeholder="Ej. Sr. José"
+                  class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+
+              <div>
+                <label for="cliTelefono" class="block text-xs font-bold text-tierra-800 mb-1">
+                  Teléfono WhatsApp
+                </label>
+                <input
+                  type="tel"
+                  id="cliTelefono"
+                  placeholder="Ej. +584140000000"
+                  class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label for="cliDireccion" class="block text-xs font-bold text-tierra-800 mb-1">
+                Dirección o Punto de Referencia
+              </label>
+              <input
+                type="text"
+                id="cliDireccion"
+                placeholder="Ej. Calle Bolívar, al lado de la farmacia"
+                class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+              />
+            </div>
+
+            <div class="bg-crema-100 rounded-2xl p-3.5 border border-tierra-200 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label for="cliLinkUbicacion" class="text-xs font-extrabold text-tierra-800">
+                  Link de ubicación (Google Maps / GPS)
+                </label>
+                <button
+                  type="button"
+                  data-action="capturar-gps"
+                  class="px-3 py-1.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-bold transition cursor-pointer"
+                >
+                  Usar mi ubicación GPS actual
+                </button>
+              </div>
+              <div>
+                <input
+                  type="url"
+                  id="cliLinkUbicacion"
+                  placeholder="Pega aquí el link completo de Google Maps o ubicación..."
+                  class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+                <p class="text-[11px] text-tierra-600 mt-1">
+                  Si usas "Usar mi ubicación GPS actual", se rellenará automáticamente el enlace con tu ubicación.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+              <button
+                type="button"
+                data-action="cancelar-form-cliente"
+                class="px-4 py-2.5 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                class="px-5 py-2.5 rounded-2xl bg-terracota-600 hover:bg-terracota-700 text-white text-sm font-extrabold shadow-sm cursor-pointer"
+              >
+                Guardar Bodega
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Buscador y Filtros de Clientes -->
+        <div class="bg-crema-50 rounded-3xl p-3.5 sm:p-4 border border-tierra-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input
+            type="search"
+            id="buscadorClientes"
+            placeholder="Buscar bodega, encargado o dirección..."
+            class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+          />
+          <select
+            id="filtroZonaClientes"
+            class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-tierra-800 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+          >
+            <option value="TODAS">Todas las zonas</option>
+          </select>
+          <select
+            id="filtroEstadoClientes"
+            class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-tierra-800 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+          >
+            <option value="TODOS">Todos los estados</option>
+            <option value="CON_DEUDA">Con deuda pendiente</option>
+            <option value="AL_DIA">Al día / Sin deuda</option>
+          </select>
+        </div>
+
+        <!-- Listado Acordeón de Bodegas -->
+        <div id="listaClientesAcordeon" class="space-y-3"></div>
+      </section>
+
+      <!-- ===================================================================
+           VISTA 2: NUEVA VENTA / ENTREGA EN RUTA
+           =================================================================== -->
+      <section id="vista-nueva-venta" class="vista-seccion hidden space-y-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
+            Registrar Nueva Venta o Entrega
+          </h2>
+          <p class="text-xs text-tierra-600">
+            Elige la bodega, agrega uno o varios productos y marca si quedan Pendientes o Pagados.
+          </p>
+        </div>
+
+        <form id="formNuevaVenta" data-action="guardar-venta" class="bg-crema-50 rounded-3xl p-4 sm:p-6 border border-tierra-200 shadow-md space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="selectVentaCliente" class="block text-xs font-bold text-tierra-800 mb-1">
+                Bodega / Cliente *
+              </label>
+              <select
+                id="selectVentaCliente"
+                required
+                class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-3 text-sm font-semibold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+              ></select>
+            </div>
+
+            <div>
+              <label for="selectVentaEstado" class="block text-xs font-bold text-tierra-800 mb-1">
+                Estado inicial de los productos *
+              </label>
+              <select
+                id="selectVentaEstado"
+                class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-3 text-sm font-bold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+              >
+                <option value="PENDIENTE">Pendiente (Por cobrar)</option>
+                <option value="PAGADO">Pagado (Cobrado de inmediato)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="bannerClienteVenta" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 px-4 py-2.5 text-xs text-tierra-800"></div>
+
+          <!-- Filas de Productos -->
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold uppercase tracking-wide text-tierra-800">
+                Productos entregados
+              </span>
+              <button
+                type="button"
+                data-action="agregar-fila-venta"
+                class="px-3 py-1.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold transition cursor-pointer"
+              >
+                + Agregar producto
+              </button>
+            </div>
+
+            <div id="contenedorFilasVenta" class="space-y-2.5"></div>
+          </div>
+
+          <div>
+            <label for="inputVentaNota" class="block text-xs font-bold text-tierra-800 mb-1">
+              Nota de entrega / referencia (opcional)
+            </label>
+            <input
+              type="text"
+              id="inputVentaNota"
+              placeholder="Ej. Entrega de la mañana, dejó abono en efectivo..."
+              class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+            />
+          </div>
+
+          <!-- Total Calculado -->
+          <div class="rounded-2xl bg-crema-100 border border-tierra-200 p-4 flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-tierra-600">Total de esta venta</div>
+              <div id="resumenCantidadItemsVenta" class="text-[11px] text-tierra-600">0 unidades</div>
+            </div>
+            <div id="totalNuevaVentaDisplay" class="text-2xl font-extrabold text-tierra-900">$0.00</div>
+          </div>
+
+          <button
+            type="submit"
+            class="w-full py-3.5 px-4 rounded-2xl bg-salvia-600 hover:bg-salvia-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition cursor-pointer"
+          >
+            Guardar Venta y Actualizar Cuenta
+          </button>
+        </form>
+      </section>
+
+      <!-- ===================================================================
+           VISTA 3: MAPA DE RUTA (LEAFLET + LINKS DE UBICACIÓN)
+           =================================================================== -->
+      <section id="vista-mapa" class="vista-seccion hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
+              Mapa de Ruta y Ubicaciones
+            </h2>
+            <p class="text-xs text-tierra-600">
+              Marcadores de bodegas con ubicación registrada y acceso directo a Google Maps.
+            </p>
+          </div>
+          <select
+            id="filtroZonaMapa"
+            class="w-full sm:w-56 rounded-2xl border border-tierra-200 bg-crema-50 px-3.5 py-2.5 text-sm font-semibold text-tierra-800"
+          >
+            <option value="TODAS">Todas las zonas</option>
+          </select>
+        </div>
+
+        <div class="bg-crema-50 rounded-3xl p-3 sm:p-4 border border-tierra-200 shadow-md space-y-3">
+          <div id="mapaGeneralLeaflet" class="rounded-2xl overflow-hidden border border-tierra-200"></div>
+          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-tierra-600 px-1">
+            <span>Los marcadores muestran nombre, zona y saldo pendiente de cada bodega con ubicación.</span>
+            <span id="contadorGPSMapa" class="font-bold text-tierra-800">0 bodegas con ubicación</span>
+          </div>
+        </div>
+
+        <div id="listaPuntosGPS" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </section>
+
+      <!-- ===================================================================
+           VISTA 4: CATÁLOGO DE PRODUCTOS
+           =================================================================== -->
+      <section id="vista-productos" class="vista-seccion hidden space-y-4">
+        <div>
+          <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
+            Catálogo de Productos de Repostería
+          </h2>
+          <p class="text-xs text-tierra-600">
+            Crea o edita los productos y precios unitarios que usas al registrar ventas en ruta.
+          </p>
+        </div>
+
+        <form id="formProducto" data-action="guardar-producto" class="bg-crema-50 rounded-3xl p-4 sm:p-5 border border-tierra-200 shadow-2xs space-y-3.5">
+          <input type="hidden" id="productoEditId" value="" />
+          <div class="flex items-center justify-between">
+            <h3 id="tituloFormProducto" class="text-sm font-extrabold text-tierra-900">
+              Nuevo Producto
+            </h3>
+            <button
+              type="button"
+              id="btnCancelarEdicionProd"
+              data-action="cancelar-edicion-producto"
+              class="hidden text-xs font-bold text-terracota-600 hover:underline cursor-pointer"
+            >
+              Cancelar edición
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div class="sm:col-span-2">
+              <label for="prodNombre" class="block text-xs font-bold text-tierra-800 mb-1">
+                Nombre del producto *
+              </label>
+              <input
+                type="text"
+                id="prodNombre"
+                required
+                placeholder="Ej. Polvorosa Clásica (Paquete)"
+                class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+              />
+            </div>
+
+            <div>
+              <label for="prodPrecio" class="block text-xs font-bold text-tierra-800 mb-1">
+                Precio unitario ($) *
+              </label>
+              <input
+                type="number"
+                id="prodPrecio"
+                step="0.01"
+                min="0"
+                required
+                placeholder="0.00"
+                class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-terracota-500"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="px-5 py-2.5 rounded-2xl bg-terracota-600 hover:bg-terracota-700 text-white text-xs sm:text-sm font-extrabold shadow-2xs transition cursor-pointer"
+          >
+            Guardar Producto
+          </button>
+        </form>
+
+        <div id="listaProductosCatalogo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+
+    </main>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="bg-crema-50 border-t border-tierra-200 py-3.5 px-4 text-center text-[11px] text-tierra-600">
+      La Colmena · Gestión de ruta, bodegas, GPS y cobranza · Respaldo local y sincronización opcional en la nube.
+    </footer>
+  </div>
+
+  <!-- =====================================================================
+       MODAL COBRO POR WHATSAPP (CON DATOS DE PAGO MÓVIL)
+       ===================================================================== -->
+  <div id="modalWhatsApp" class="fixed inset-0 z-50 hidden bg-tierra-950/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-crema-50 rounded-3xl max-w-md w-full p-5 sm:p-6 border border-tierra-200 shadow-xl space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-extrabold text-tierra-900">
+          Cobro por WhatsApp y Pago Móvil
+        </h3>
+        <button
+          type="button"
+          data-action="cerrar-modal-wa"
+          class="px-2 py-1 rounded-xl text-xs font-extrabold text-tierra-700 hover:bg-crema-200 cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div>
+        <label for="textoMensajeWhatsApp" class="block text-xs font-bold text-tierra-800 mb-1">
+          Mensaje listo para enviar
+        </label>
+        <textarea
+          id="textoMensajeWhatsApp"
+          rows="10"
+          class="w-full rounded-2xl border border-tierra-200 bg-white p-3 text-xs text-tierra-900 focus:outline-none focus:ring-2 focus:ring-salvia-500"
+        ></textarea>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <button
+          type="button"
+          data-action="copiar-texto-wa"
+          class="px-3.5 py-2.5 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
+        >
+          Copiar texto
+        </button>
+        <a
+          id="btnEnlaceWhatsAppDirecto"
+          href="#"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="px-4 py-2.5 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs inline-flex items-center gap-1.5"
+        >
+          Abrir en WhatsApp
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MODAL CONFIRMACIÓN REINICIO LIMPIO (SIN DATOS DE EJEMPLO)
+       ===================================================================== -->
+  <div id="modalReinicio" class="fixed inset-0 z-50 hidden bg-tierra-950/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-crema-50 rounded-3xl max-w-sm w-full p-5 sm:p-6 border border-tierra-200 shadow-xl space-y-4">
+      <h3 class="text-base font-extrabold text-tierra-900">
+        ¿Vaciar datos y empezar desde cero?
+      </h3>
+      <p class="text-xs text-tierra-600 leading-relaxed">
+        Esto borrará las bodegas, ventas y productos guardados actualmente para dejar la aplicación limpia desde cero (sin registros de ejemplo). Se recomienda exportar un respaldo JSON primero si deseas conservar algo.
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button
+          type="button"
+          data-action="cerrar-reinicio"
+          class="px-4 py-2 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          data-action="confirmar-reinicio"
+          class="px-4 py-2 rounded-2xl bg-terracota-600 hover:bg-terracota-700 text-white text-xs font-extrabold cursor-pointer"
+        >
+          Sí, vaciar todo
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       LÓGICA PRINCIPAL DE LA COLMENA (LOCALSTORAGE + FIREBASE OPCIONAL)
+       ===================================================================== -->
+  <script type="module">
+    const STORAGE_KEY = 'la_colmena_estado_v1';
+    const FB_CONFIG_KEY = 'la_colmena_firebase_config_v1';
+    const SESION_LOCAL_KEY = 'la_colmena_sesion_local_v1';
+
+    let modoRegistroAuth = false;
+    let vistaActual = 'clientes';
+    let clienteExpandidoId = null;
+    let filaVentaContador = 0;
+    let clienteModalWAId = null;
+    let mapaLeafletInstance = null;
+    let capaMarcadoresLeaflet = null;
+
+    let firebaseAppInstance = null;
+    let firebaseAuthInstance = null;
+    let firebaseDbInstance = null;
+    let unsubscribeFirestoreDoc = null;
+    let usuarioActual = null;
+    let guardandoDesdeNube = false;
+
+    // Estado inicial limpio: sin bodegas ni ventas de ejemplo
+    function crearEstadoInicialLimpio() {
+      return {
+        clientes: [],
+        productos: [],
+        updatedAt: Date.now()
+      };
+    }
+
+    let estadoApp = crearEstadoInicialLimpio();
+
+    function escaparHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatearMoneda(monto) {
+      const num = Number(monto);
+      const seguro = Number.isFinite(num) ? num : 0;
+      return '$' + seguro.toFixed(2);
+    }
+
+    function generarId(prefijo) {
+      return (prefijo || 'id') + '_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 7);
+    }
+
+    function obtenerFechaHoraActual() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    function extraerCoordenadasDeLink(link) {
+      if (!link || typeof link !== 'string') return null;
+      const texto = decodeURIComponent(link.trim());
+
+      // Patrones comunes en enlaces de Google Maps / coordenadas
+      const patrones = [
+        /@(-?\d+\.\d+),(-?\d+\.\d+)/,
+        /[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/,
+        /[?&]query=(-?\d+\.\d+),(-?\d+\.\d+)/,
+        /[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/,
+        /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
+        /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
+      ];
+
+      for (const re of patrones) {
+        const match = texto.match(re);
+        if (match) {
+          const lat = parseFloat(match[1]);
+          const lng = parseFloat(match[2]);
+          if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+            return { lat, lng };
+          }
+        }
+      }
+      return null;
+    }
+
+    function obtenerLinkUbicacionCliente(cliente) {
+      if (cliente.linkUbicacion && String(cliente.linkUbicacion).trim()) {
+        return String(cliente.linkUbicacion).trim();
+      }
+      if (Number.isFinite(cliente.lat) && Number.isFinite(cliente.lng)) {
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cliente.lat + ',' + cliente.lng)}`;
+      }
+      return '';
+    }
+
+    function mostrarToast(mensaje, tipo = 'info') {
+      const box = document.getElementById('toastBox');
+      const inner = document.getElementById('toastInner');
+      const msg = document.getElementById('toastMsg');
+      if (!box || !inner || !msg) return;
+
+      msg.textContent = mensaje;
+      inner.className = 'rounded-2xl px-4 py-3 text-xs sm:text-sm font-semibold flex items-center justify-between gap-3 border shadow-sm ';
+      if (tipo === 'exito') {
+        inner.className += 'bg-salvia-100 text-salvia-700 border-salvia-500/35';
+      } else if (tipo === 'error') {
+        inner.className += 'bg-terracota-100 text-terracota-700 border-terracota-500/35';
+      } else {
+        inner.className += 'bg-miel-100 text-miel-600 border-miel-600/30';
+      }
+      box.classList.remove('hidden');
+    }
+
+    function ocultarToast() {
+      const box = document.getElementById('toastBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function normalizarEstado(raw) {
+      const limpio = crearEstadoInicialLimpio();
+      if (!raw || typeof raw !== 'object') return limpio;
+
+      const clientesRaw = Array.isArray(raw.clientes) ? raw.clientes : [];
+      limpio.clientes = clientesRaw.map((c) => {
+        const ventasRaw = Array.isArray(c.ventas) ? c.ventas : [];
+        const ventasNorm = ventasRaw.map((v) => {
+          const itemsRaw = Array.isArray(v.items) ? v.items : [];
+          return {
+            id: String(v.id || generarId('vta')),
+            fecha: String(v.fecha || obtenerFechaHoraActual()),
+            nota: String(v.nota || ''),
+            items: itemsRaw.map((it) => ({
+              id: String(it.id || generarId('itm')),
+              productoId: String(it.productoId || ''),
+              nombre: String(it.nombre || 'Producto'),
+              cantidad: Math.max(1, Number(it.cantidad) || 1),
+              precioUnitario: Math.max(0, Number(it.precioUnitario) || 0),
+              estado: it.estado === 'PAGADO' ? 'PAGADO' : 'PENDIENTE'
+            }))
+          };
+        });
+
+        let linkUbicacion = String(c.linkUbicacion || c.ubicacionLink || c.mapsUrl || '').trim();
+        let latNum = parseFloat(c.lat);
+        let lngNum = parseFloat(c.lng);
+
+        if ((!Number.isFinite(latNum) || !Number.isFinite(lngNum)) && linkUbicacion) {
+          const coords = extraerCoordenadasDeLink(linkUbicacion);
+          if (coords) {
+            latNum = coords.lat;
+            lngNum = coords.lng;
+          }
+        }
+
+        if (!linkUbicacion && Number.isFinite(latNum) && Number.isFinite(lngNum)) {
+          linkUbicacion = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latNum + ',' + lngNum)}`;
+        }
+
+        return {
+          id: String(c.id || generarId('cli')),
+          nombre: String(c.nombre || 'Cliente sin nombre'),
+          zona: String(c.zona || 'General'),
+          encargado: String(c.encargado || ''),
+          telefono: String(c.telefono || ''),
+          direccion: String(c.direccion || ''),
+          linkUbicacion,
+          lat: Number.isFinite(latNum) ? latNum : null,
+          lng: Number.isFinite(lngNum) ? lngNum : null,
+          creadoPor: String(c.creadoPor || 'Modo Local'),
+          creadoEn: String(c.creadoEn || obtenerFechaHoraActual()),
+          actualizadoPor: String(c.actualizadoPor || c.creadoPor || 'Modo Local'),
+          actualizadoEn: String(c.actualizadoEn || c.creadoEn || obtenerFechaHoraActual()),
+          bitacora: Array.isArray(c.bitacora) ? c.bitacora : [],
+          ventas: ventasNorm
+        };
+      });
+
+      const productosRaw = Array.isArray(raw.productos) ? raw.productos : [];
+      limpio.productos = productosRaw.map((p) => ({
+        id: String(p.id || generarId('prod')),
+        nombre: String(p.nombre || 'Producto'),
+        precio: Math.max(0, Number(p.precio) || 0)
+      }));
+
+      limpio.updatedAt = Number(raw.updatedAt) || Date.now();
+      return limpio;
+    }
+
+    function cargarEstadoLocal() {
+      try {
+        const rawStr = localStorage.getItem(STORAGE_KEY);
+        if (!rawStr) {
+          estadoApp = crearEstadoInicialLimpio();
+          return;
+        }
+        estadoApp = normalizarEstado(JSON.parse(rawStr));
+      } catch (e) {
+        estadoApp = crearEstadoInicialLimpio();
+      }
+    }
+
+    function guardarEstadoLocal() {
+      try {
+        estadoApp.updatedAt = Date.now();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(estadoApp));
+      } catch (e) {}
+    }
+
+    function obtenerCredencialesFirebaseFormulario() {
+      return {
+        apiKey: (document.getElementById('fbApiKey')?.value || '').trim(),
+        authDomain: (document.getElementById('fbAuthDomain')?.value || '').trim(),
+        projectId: (document.getElementById('fbProjectId')?.value || '').trim(),
+        storageBucket: (document.getElementById('fbStorageBucket')?.value || '').trim(),
+        messagingSenderId: (document.getElementById('fbMessagingSenderId')?.value || '').trim(),
+        appId: (document.getElementById('fbAppId')?.value || '').trim()
+      };
+    }
+
+    function credencialesCompletas(cfg) {
+      return Boolean(cfg && cfg.apiKey && cfg.authDomain && cfg.projectId && cfg.appId);
+    }
+
+    function cargarCredencialesFirebaseGuardadas() {
+      try {
+        const raw = localStorage.getItem(FB_CONFIG_KEY);
+        if (!raw) return null;
+        const cfg = JSON.parse(raw);
+        if (!credencialesCompletas(cfg)) return null;
+        const setVal = (id, val) => {
+          const el = document.getElementById(id);
+          if (el) el.value = val || '';
+        };
+        setVal('fbApiKey', cfg.apiKey);
+        setVal('fbAuthDomain', cfg.authDomain);
+        setVal('fbProjectId', cfg.projectId);
+        setVal('fbStorageBucket', cfg.storageBucket);
+        setVal('fbMessagingSenderId', cfg.messagingSenderId);
+        setVal('fbAppId', cfg.appId);
+        return cfg;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function actualizarEtiquetaEstadoFirebase(texto, esActivo = false) {
+      const elTest = document.getElementById('estadoTestFirebase');
+      const elLogin = document.getElementById('textoEstadoConexionLogin');
+      const badge = document.getElementById('badgeModoSync');
+
+      if (elTest) elTest.textContent = texto;
+      if (elLogin) {
+        elLogin.textContent = esActivo
+          ? 'Firebase conectado y listo para iniciar sesión o trabajar en Modo Local.'
+          : 'Modo Local listo para usar sin nube (puedes activar Firebase abajo cuando quieras).';
+      }
+      if (badge) {
+        if (usuarioActual && usuarioActual.tipo === 'nube') {
+          badge.textContent = 'Nube Activa';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-salvia-100 text-salvia-700 shrink-0';
+        } else {
+          badge.textContent = 'Modo Local';
+          badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-miel-100 text-miel-600 shrink-0';
+        }
+      }
+    }
+
+    async function inicializarFirebaseSiHayConfig(cfgManual = null) {
+      const cfg = cfgManual || credencialesCompletas(obtenerCredencialesFirebaseFormulario())
+        ? (cfgManual || obtenerCredencialesFirebaseFormulario())
+        : cargarCredencialesFirebaseGuardadas();
+
+      if (!credencialesCompletas(cfg)) {
+        actualizarEtiquetaEstadoFirebase('Estado nube: No configurada (Modo Local activo).', false);
+        return false;
+      }
+
+      if (window.location.protocol === 'file:' || window.location.protocol === 'content:') {
+        actualizarEtiquetaEstadoFirebase(
+          'Estado nube: Credenciales guardadas. En archivos locales (content:// o file://) el navegador puede limitar Firebase Auth; usa Modo Local o un enlace https://.',
+          true
+        );
+      }
+
+      try {
+        const [{ initializeApp, getApps, getApp }, { getAuth, onAuthStateChanged }, { getFirestore, doc, setDoc, onSnapshot }] = await Promise.all([
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js'),
+          import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js')
+        ]);
+
+        firebaseAppInstance = getApps().length ? getApp() : initializeApp(cfg);
+        firebaseAuthInstance = getAuth(firebaseAppInstance);
+        firebaseDbInstance = getFirestore(firebaseAppInstance);
+        window.__laColmenaFb = { setDoc, doc, onSnapshot };
+
+        actualizarEtiquetaEstadoFirebase(`Estado nube: Conectada al proyecto "${cfg.projectId}".`, true);
+
+        onAuthStateChanged(firebaseAuthInstance, (user) => {
+          if (user && user.email) {
+            window.abrirAppConUsuario({ email: user.email, uid: user.uid, tipo: 'nube' }, false);
+          }
+        });
+
+        return true;
+      } catch (err) {
+        actualizarEtiquetaEstadoFirebase('Estado nube: Error al inicializar Firebase (' + (err?.message || 'revisa credenciales') + '). Modo Local disponible.', false);
+        return false;
+      }
+    }
+
+    function suscribirNubeSiAplica() {
+      if (typeof unsubscribeFirestoreDoc === 'function') {
+        unsubscribeFirestoreDoc();
+        unsubscribeFirestoreDoc = null;
+      }
+      if (!usuarioActual || usuarioActual.tipo !== 'nube' || !firebaseDbInstance || !window.__laColmenaFb) return;
+
+      const { doc, onSnapshot } = window.__laColmenaFb;
+      const refDoc = doc(firebaseDbInstance, 'la_colmena', 'estado_principal');
+
+      unsubscribeFirestoreDoc = onSnapshot(refDoc, (snap) => {
+        if (!snap.exists()) return;
+        const dataNube = snap.data();
+        if (!dataNube) return;
+        const tsNube = Number(dataNube.updatedAt) || 0;
+        const tsLocal = Number(estadoApp.updatedAt) || 0;
+        if (tsNube > tsLocal) {
+          guardandoDesdeNube = true;
+          estadoApp = normalizarEstado(dataNube);
+          guardarEstadoLocal();
+          renderTodo();
+          guardandoDesdeNube = false;
+        }
+      }, () => {});
+    }
+
+    async function persistirCambios(mensajeExito = null) {
+      guardarEstadoLocal();
+      renderTodo();
+      if (mensajeExito) mostrarToast(mensajeExito, 'exito');
+
+      if (!guardandoDesdeNube && usuarioActual && usuarioActual.tipo === 'nube' && firebaseDbInstance && window.__laColmenaFb) {
+        try {
+          const { doc, setDoc } = window.__laColmenaFb;
+          const refDoc = doc(firebaseDbInstance, 'la_colmena', 'estado_principal');
+          await setDoc(refDoc, {
+            clientes: estadoApp.clientes,
+            productos: estadoApp.productos,
+            updatedAt: estadoApp.updatedAt
+          }, { merge: true });
+        } catch (e) {}
+      }
+    }
+
+    window.abrirAppConUsuario = function (sesion, mostrarAviso = false) {
+      usuarioActual = sesion;
+      try {
+        if (sesion.tipo === 'local') {
+          localStorage.setItem(SESION_LOCAL_KEY, JSON.stringify(sesion));
+        } else {
+          localStorage.removeItem(SESION_LOCAL_KEY);
+        }
+      } catch (e) {}
+
+      const pantallaAcceso = document.getElementById('pantallaAcceso');
+      const appPrincipal = document.getElementById('appPrincipal');
+      const lblUsuario = document.getElementById('lblUsuarioActivo');
+
+      if (pantallaAcceso) pantallaAcceso.classList.add('hidden');
+      if (appPrincipal) appPrincipal.classList.remove('hidden');
+      if (lblUsuario) {
+        lblUsuario.textContent = sesion.tipo === 'nube'
+          ? `${sesion.email} · Sincronización en la nube`
+          : `${sesion.email || 'Modo Local'} · Guardado en este dispositivo`;
+      }
+
+      actualizarEtiquetaEstadoFirebase('', usuarioActual.tipo === 'nube');
+      suscribirNubeSiAplica();
+      renderTodo();
+      if (mostrarAviso) {
+        mostrarToast('Sesión iniciada en ' + (sesion.tipo === 'nube' ? 'Modo Nube.' : 'Modo Local.'), 'exito');
+      }
+    };
+
+    async function cerrarSesion() {
+      if (typeof unsubscribeFirestoreDoc === 'function') {
+        unsubscribeFirestoreDoc();
+        unsubscribeFirestoreDoc = null;
+      }
+      try {
+        localStorage.removeItem(SESION_LOCAL_KEY);
+        if (firebaseAuthInstance) {
+          const { signOut } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+          await signOut(firebaseAuthInstance);
+        }
+      } catch (e) {}
+
+      usuarioActual = null;
+      const pantallaAcceso = document.getElementById('pantallaAcceso');
+      const appPrincipal = document.getElementById('appPrincipal');
+      if (appPrincipal) appPrincipal.classList.add('hidden');
+      if (pantallaAcceso) pantallaAcceso.classList.remove('hidden');
+      actualizarEtiquetaEstadoFirebase('Estado nube: Lista.', credencialesCompletas(obtenerCredencialesFirebaseFormulario()) || Boolean(cargarCredencialesFirebaseGuardadas()));
+    }
+
+    async function manejarSubmitAuth() {
+      const emailEl = document.getElementById('inputAuthEmail');
+      const passEl = document.getElementById('inputAuthPassword');
+      const errEl = document.getElementById('authErrorMsg');
+
+      const email = (emailEl?.value || '').trim();
+      const password = passEl?.value || '';
+
+      if (errEl) {
+        errEl.classList.add('hidden');
+        errEl.textContent = '';
+      }
+
+      if (!email || !password || password.length < 6) {
+        if (errEl) {
+          errEl.textContent = 'Ingresa un correo válido y una contraseña de al menos 6 caracteres.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (!firebaseAuthInstance) {
+        await inicializarFirebaseSiHayConfig();
+      }
+
+      if (!firebaseAuthInstance) {
+        if (errEl) {
+          errEl.textContent = 'Firebase no está configurado aún. Puedes usar "Entrar en Modo Local (sin nube)" o configurar Firebase abajo.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      try {
+        const { signInWithEmailAndPassword, createUserWithEmailAndPassword } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+        const cred = modoRegistroAuth
+          ? await createUserWithEmailAndPassword(firebaseAuthInstance, email, password)
+          : await signInWithEmailAndPassword(firebaseAuthInstance, email, password);
+
+        window.abrirAppConUsuario({
+          email: cred.user.email || email,
+          uid: cred.user.uid,
+          tipo: 'nube'
+        }, true);
+      } catch (err) {
+        let msg = err?.message || 'No se pudo autenticar.';
+        if (window.location.protocol === 'file:' || window.location.protocol === 'content:') {
+          msg = 'En archivos abiertos directamente desde el teléfono (content:// o file://) el inicio de sesión con correo puede bloquearse. Usa "Entrar en Modo Local (sin nube)" o sube la app a un enlace https://.';
+        }
+        if (errEl) {
+          errEl.textContent = msg;
+          errEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    function alternarModoAuth() {
+      modoRegistroAuth = !modoRegistroAuth;
+      const btnSubmit = document.getElementById('btnSubmitAuth');
+      const btnAlternar = document.getElementById('btnAlternarModoAuth');
+      if (btnSubmit) {
+        btnSubmit.textContent = modoRegistroAuth ? 'Crear cuenta con correo' : 'Iniciar sesión con correo';
+      }
+      if (btnAlternar) {
+        btnAlternar.textContent = modoRegistroAuth
+          ? '¿Ya tienes cuenta? Iniciar sesión con correo'
+          : '¿No tienes cuenta? Crear cuenta con correo';
+      }
+    }
+
+    function togglePanelFirebase() {
+      const panel = document.getElementById('panelFirebaseContenido');
+      const flecha = document.getElementById('flechaPanelFirebase');
+      if (!panel) return;
+      const estaOculto = panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !estaOculto);
+      if (flecha) flecha.textContent = estaOculto ? '▲' : '▼';
+    }
+
+    function limpiarFirebase() {
+      ['fbApiKey', 'fbAuthDomain', 'fbProjectId', 'fbStorageBucket', 'fbMessagingSenderId', 'fbAppId'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      try { localStorage.removeItem(FB_CONFIG_KEY); } catch (e) {}
+      firebaseAppInstance = null;
+      firebaseAuthInstance = null;
+      firebaseDbInstance = null;
+      actualizarEtiquetaEstadoFirebase('Estado nube: Credenciales limpiadas (Modo Local activo).', false);
+    }
+
+    async function guardarYActivarFirebase() {
+      const cfg = obtenerCredencialesFirebaseFormulario();
+      if (!credencialesCompletas(cfg)) {
+        actualizarEtiquetaEstadoFirebase('Estado nube: Completa al menos apiKey, authDomain, projectId y appId.', false);
+        return;
+      }
+      try {
+        localStorage.setItem(FB_CONFIG_KEY, JSON.stringify(cfg));
+      } catch (e) {}
+      await inicializarFirebaseSiHayConfig(cfg);
+    }
+
+    function registrarBitacoraCliente(cliente, detalle) {
+      if (!cliente) return;
+      const actor = usuarioActual?.email || 'Modo Local';
+      const ahora = obtenerFechaHoraActual();
+      cliente.actualizadoPor = actor;
+      cliente.actualizadoEn = ahora;
+      if (!Array.isArray(cliente.bitacora)) {
+        cliente.bitacora = [];
+      }
+      cliente.bitacora.unshift({
+        usuario: actor,
+        fecha: ahora,
+        detalle: String(detalle || 'Actualización')
+      });
+      if (cliente.bitacora.length > 30) {
+        cliente.bitacora = cliente.bitacora.slice(0, 30);
+      }
+    }
+
+    function calcularResumenCliente(cliente) {
+      let totalComprado = 0;
+      let totalPagado = 0;
+      let deudaPendiente = 0;
+      let itemsPendientes = 0;
+
+      const ventas = Array.isArray(cliente.ventas) ? cliente.ventas : [];
+      ventas.forEach((v) => {
+        const items = Array.isArray(v.items) ? v.items : [];
+        items.forEach((it) => {
+          const subtotal = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+          totalComprado += subtotal;
+          if (it.estado === 'PAGADO') {
+            totalPagado += subtotal;
+          } else {
+            deudaPendiente += subtotal;
+            itemsPendientes += 1;
+          }
+        });
+      });
+
+      return { totalComprado, totalPagado, deudaPendiente, itemsPendientes };
+    }
+
+    function renderKPIs() {
+      let porCobrar = 0;
+      let cobrado = 0;
+      let vendido = 0;
+      let clientesConDeuda = 0;
+      let itemsPendientes = 0;
+
+      estadoApp.clientes.forEach((c) => {
+        const res = calcularResumenCliente(c);
+        porCobrar += res.deudaPendiente;
+        cobrado += res.totalPagado;
+        vendido += res.totalComprado;
+        itemsPendientes += res.itemsPendientes;
+        if (res.deudaPendiente > 0.005) clientesConDeuda += 1;
+      });
+
+      const elDeuda = document.getElementById('kpiDeudaTotal');
+      const elCliDeuda = document.getElementById('kpiClientesConDeuda');
+      const elCobrado = document.getElementById('kpiCobradoTotal');
+      const elTotalBod = document.getElementById('kpiTotalBodegas');
+      const elVendido = document.getElementById('kpiVendidoTotal');
+      const elItemsPend = document.getElementById('kpiItemsPendientes');
+
+      if (elDeuda) elDeuda.textContent = formatearMoneda(porCobrar);
+      if (elCliDeuda) elCliDeuda.textContent = `${clientesConDeuda} ${clientesConDeuda === 1 ? 'bodega debe' : 'bodegas deben'}`;
+      if (elCobrado) elCobrado.textContent = formatearMoneda(cobrado);
+      if (elTotalBod) elTotalBod.textContent = `${estadoApp.clientes.length} ${estadoApp.clientes.length === 1 ? 'bodega activa' : 'bodegas activas'}`;
+      if (elVendido) elVendido.textContent = formatearMoneda(vendido);
+      if (elItemsPend) elItemsPend.textContent = `${itemsPendientes} ${itemsPendientes === 1 ? 'ítem pendiente' : 'ítems pendientes'}`;
+    }
+
+    function poblarSelectoresZona() {
+      const zonasSet = new Set();
+      estadoApp.clientes.forEach((c) => {
+        if (c.zona && c.zona.trim()) zonasSet.add(c.zona.trim());
+      });
+      const zonas = Array.from(zonasSet).sort((a, b) => a.localeCompare(b, 'es'));
+
+      ['filtroZonaClientes', 'filtroZonaMapa'].forEach((selectId) => {
+        const sel = document.getElementById(selectId);
+        if (!sel) return;
+        const valorAnterior = sel.value || 'TODAS';
+        sel.innerHTML = '<option value="TODAS">Todas las zonas</option>' +
+          zonas.map((z) => `<option value="${escaparHTML(z)}">${escaparHTML(z)}</option>`).join('');
+        if (Array.from(sel.options).some((o) => o.value === valorAnterior)) {
+          sel.value = valorAnterior;
+        } else {
+          sel.value = 'TODAS';
+        }
+      });
+    }
+
+    function construirHistorialVerticalHTML(cliente) {
+      const ventas = Array.isArray(cliente.ventas) ? cliente.ventas : [];
+      const registros = [];
+      ventas.forEach((v) => {
+        const items = Array.isArray(v.items) ? v.items : [];
+        items.forEach((it) => {
+          registros.push({
+            ventaId: v.id,
+            fecha: v.fecha,
+            nota: v.nota,
+            item: it
+          });
+        });
+      });
+
+      if (registros.length === 0) {
+        return `
+          <div class="rounded-2xl bg-crema-100 border border-tierra-200 p-4 text-center text-xs text-tierra-600">
+            Esta bodega aún no tiene productos registrados en su historial.
+          </div>
+        `;
+      }
+
+      return `
+        <div class="space-y-2">
+          <div class="text-[11px] font-extrabold uppercase tracking-wide text-tierra-700">
+            Historial vertical (toca estado para alternar Pendiente / Pagado)
+          </div>
+          <div class="space-y-2">
+            ${registros.map((reg) => {
+              const subtotal = (Number(reg.item.cantidad) || 0) * (Number(reg.item.precioUnitario) || 0);
+              const esPagado = reg.item.estado === 'PAGADO';
+              const badgeClase = esPagado
+                ? 'bg-salvia-100 text-salvia-700 border-salvia-500/35'
+                : 'bg-terracota-100 text-terracota-700 border-terracota-500/35';
+
+              return `
+                <div class="rounded-2xl bg-white border border-tierra-200 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
+                  <div class="min-w-0 space-y-0.5">
+                    <div class="font-bold text-xs sm:text-sm text-tierra-900">
+                      ${escaparHTML(reg.item.nombre)} <span class="text-tierra-600 font-semibold">× ${Number(reg.item.cantidad) || 1}</span>
+                    </div>
+                    <div class="text-[11px] text-tierra-600">
+                      ${escaparHTML(reg.fecha)} · Unit: ${formatearMoneda(reg.item.precioUnitario)} · Subtotal: <strong class="text-tierra-900">${formatearMoneda(subtotal)}</strong>
+                    </div>
+                    ${reg.nota ? `<div class="text-[11px] text-tierra-700 italic">Nota: ${escaparHTML(reg.nota)}</div>` : ''}
+                  </div>
+
+                  <div class="flex items-center justify-end gap-2 shrink-0">
+                    <button
+                      type="button"
+                      data-action="alternar-item"
+                      data-venta-id="${escaparHTML(reg.ventaId)}"
+                      data-item-id="${escaparHTML(reg.item.id)}"
+                      class="px-3 py-1.5 rounded-xl border text-[11px] font-extrabold transition cursor-pointer ${badgeClase}"
+                    >
+                      ${esPagado ? 'PAGADO' : 'PENDIENTE'}
+                    </button>
+
+                    <button
+                      type="button"
+                      data-action="eliminar-item"
+                      data-venta-id="${escaparHTML(reg.ventaId)}"
+                      data-item-id="${escaparHTML(reg.item.id)}"
+                      class="px-2.5 py-1.5 rounded-xl bg-crema-100 hover:bg-terracota-100 text-tierra-700 hover:text-terracota-700 border border-tierra-200 text-[11px] font-bold transition cursor-pointer"
+                      title="Eliminar ítem"
+                    >
+                      Quitar
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderListaClientes() {
+      poblarSelectoresZona();
+      const contenedor = document.getElementById('listaClientesAcordeon');
+      if (!contenedor) return;
+
+      const textoBusq = (document.getElementById('buscadorClientes')?.value || '').trim().toLowerCase();
+      const zonaSel = document.getElementById('filtroZonaClientes')?.value || 'TODAS';
+      const estadoSel = document.getElementById('filtroEstadoClientes')?.value || 'TODOS';
+
+      const filtrados = estadoApp.clientes.filter((c) => {
+        const res = calcularResumenCliente(c);
+        if (zonaSel !== 'TODAS' && (c.zona || 'General') !== zonaSel) return false;
+        if (estadoSel === 'CON_DEUDA' && res.deudaPendiente <= 0.005) return false;
+        if (estadoSel === 'AL_DIA' && res.deudaPendiente > 0.005) return false;
+
+        if (textoBusq) {
+          const bolsa = `${c.nombre} ${c.zona} ${c.encargado} ${c.telefono} ${c.direccion}`.toLowerCase();
+          if (!bolsa.includes(textoBusq)) return false;
+        }
+        return true;
+      });
+
+      if (filtrados.length === 0) {
+        contenedor.innerHTML = `
+          <div class="bg-crema-50 rounded-3xl p-6 sm:p-8 border border-tierra-200 text-center space-y-2">
+            <div class="text-sm font-extrabold text-tierra-900">
+              ${estadoApp.clientes.length === 0 ? 'Aún no has registrado bodegas ni clientes' : 'No hay bodegas que coincidan con el filtro'}
+            </div>
+            <p class="text-xs text-tierra-600 max-w-md mx-auto">
+              ${estadoApp.clientes.length === 0
+                ? 'Toca el botón "+ Nueva Bodega" arriba para agregar tu primer cliente desde cero.'
+                : 'Prueba cambiando el buscador o los filtros de zona y estado.'}
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      contenedor.innerHTML = filtrados.map((c) => {
+        const res = calcularResumenCliente(c);
+        const expandido = clienteExpandidoId === c.id;
+        const tieneDeuda = res.deudaPendiente > 0.005;
+        const linkGuardado = obtenerLinkUbicacionCliente(c);
+        const urlMaps = linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((c.direccion || c.nombre) + ' ' + (c.zona || ''))}`;
+
+        return `
+          <article class="bg-crema-50 rounded-3xl border border-tierra-200 shadow-2xs overflow-hidden">
+            <button
+              type="button"
+              data-action="toggle-acordeon"
+              data-cliente-id="${escaparHTML(c.id)}"
+              class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-white/60 transition cursor-pointer"
+            >
+              <div class="min-w-0 space-y-0.5">
+                <div class="font-extrabold text-sm sm:text-base text-tierra-900 truncate">
+                  ${escaparHTML(c.nombre)}
+                </div>
+                <div class="text-xs text-tierra-600 truncate">
+                  ${escaparHTML(c.zona || 'General')}${c.encargado ? ' · ' + escaparHTML(c.encargado) : ''}
+                </div>
+              </div>
+
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="px-3 py-1 rounded-full text-xs font-extrabold ${tieneDeuda
+                  ? 'bg-terracota-100 text-terracota-700'
+                  : 'bg-salvia-100 text-salvia-700'}">
+                  ${tieneDeuda ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
+                </span>
+                <span class="w-8 h-8 rounded-full bg-tierra-900 text-crema-50 flex items-center justify-center text-xs font-extrabold">
+                  ${expandido ? '▲' : '▼'}
+                </span>
+              </div>
+            </button>
+
+            ${expandido ? `
+              <div class="px-4 sm:px-5 pb-5 pt-1 border-t border-crema-200 space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                  <div class="rounded-2xl bg-crema-100 p-3 border border-tierra-200 space-y-1">
+                    <div><span class="font-bold text-tierra-800">Encargado:</span> ${escaparHTML(c.encargado || 'No indicado')}</div>
+                    <div><span class="font-bold text-tierra-800">Teléfono:</span> ${escaparHTML(c.telefono || 'No indicado')}</div>
+                  </div>
+                  <div class="rounded-2xl bg-crema-100 p-3 border border-tierra-200 space-y-1">
+                    <div><span class="font-bold text-tierra-800">Dirección:</span> ${escaparHTML(c.direccion || 'No indicada')}</div>
+                    <div class="text-[11px] text-tierra-600 truncate">
+                      Ubicación: ${linkGuardado ? `<a href="${escaparHTML(linkGuardado)}" target="_blank" rel="noopener noreferrer" class="underline text-tierra-800 font-semibold">${escaparHTML(linkGuardado)}</a>` : 'Sin link registrado'}
+                    </div>
+                  </div>
+                </div>
+
+                <div class="rounded-2xl bg-crema-100/70 px-3.5 py-2.5 border border-tierra-200 text-[11px] text-tierra-600 space-y-1.5">
+                  <div>Creada por: <strong class="text-tierra-800">${escaparHTML(c.creadoPor)}</strong> (${escaparHTML(c.creadoEn)})</div>
+                  <div>Último cambio: <strong class="text-tierra-800">${escaparHTML(c.actualizadoPor)}</strong> (${escaparHTML(c.actualizadoEn)})</div>
+                  ${Array.isArray(c.bitacora) && c.bitacora.length > 0 ? `
+                    <div class="pt-1 border-t border-tierra-200/80 space-y-0.5">
+                      <div class="text-[10px] font-extrabold uppercase tracking-wide text-tierra-700">Quién modificó qué:</div>
+                      ${c.bitacora.slice(0, 8).map((b) => `
+                        <div class="text-[11px] text-tierra-700">
+                          • <strong>${escaparHTML(b.usuario || 'Usuario')}</strong> (${escaparHTML(b.fecha || '')}): ${escaparHTML(b.detalle || '')}
+                        </div>
+                      `).join('')}
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="grid grid-cols-3 gap-2 text-center">
+                  <div class="rounded-2xl bg-crema-100 p-2.5 border border-tierra-200">
+                    <div class="text-[10px] font-bold uppercase text-tierra-600">Total Comprado</div>
+                    <div class="text-sm font-extrabold text-tierra-900 mt-0.5">${formatearMoneda(res.totalComprado)}</div>
+                  </div>
+                  <div class="rounded-2xl bg-salvia-100/70 p-2.5 border border-salvia-500/25">
+                    <div class="text-[10px] font-bold uppercase text-salvia-700">Total Pagado</div>
+                    <div class="text-sm font-extrabold text-salvia-700 mt-0.5">${formatearMoneda(res.totalPagado)}</div>
+                  </div>
+                  <div class="rounded-2xl bg-terracota-100/80 p-2.5 border border-terracota-500/25">
+                    <div class="text-[10px] font-bold uppercase text-terracota-700">Deuda Pendiente</div>
+                    <div class="text-sm font-extrabold text-terracota-700 mt-0.5">${formatearMoneda(res.deudaPendiente)}</div>
+                  </div>
+                </div>
+
+                <div class="space-y-2">
+                  <button
+                    type="button"
+                    data-action="abrir-wa"
+                    data-cliente-id="${escaparHTML(c.id)}"
+                    class="w-full py-3 px-4 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs sm:text-sm font-extrabold shadow-2xs transition cursor-pointer"
+                  >
+                    Cobrar por WhatsApp (${formatearMoneda(res.deudaPendiente)})
+                  </button>
+
+                  <button
+                    type="button"
+                    data-action="anotar-compra-cliente"
+                    data-cliente-id="${escaparHTML(c.id)}"
+                    class="w-full py-3 px-4 rounded-2xl bg-terracota-600 hover:bg-terracota-700 text-white text-xs sm:text-sm font-extrabold shadow-2xs transition cursor-pointer"
+                  >
+                    + Anotar compra a este cliente
+                  </button>
+
+                  <div class="grid grid-cols-3 gap-2 pt-0.5">
+                    <a
+                      href="${escaparHTML(urlMaps)}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="py-2.5 px-3 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold text-center transition"
+                    >
+                      Google Maps
+                    </a>
+                    <button
+                      type="button"
+                      data-action="editar-cliente"
+                      data-cliente-id="${escaparHTML(c.id)}"
+                      class="py-2.5 px-3 rounded-2xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold transition cursor-pointer"
+                    >
+                      Editar
+                    </button>
+                    <button
+                      type="button"
+                      data-action="eliminar-cliente"
+                      data-cliente-id="${escaparHTML(c.id)}"
+                      class="py-2.5 px-3 rounded-2xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold transition cursor-pointer"
+                    >
+                      Eliminar
+                    </button>
+                  </div>
+                </div>
+
+                ${construirHistorialVerticalHTML(c)}
+              </div>
+            ` : ''}
+          </article>
+        `;
+      }).join('');
+    }
+
+    function toggleAcordeonCliente(clienteId) {
+      clienteExpandidoId = clienteExpandidoId === clienteId ? null : clienteId;
+      renderListaClientes();
+    }
+
+    function abrirFormCliente(clienteId = null) {
+      const cont = document.getElementById('contenedorFormCliente');
+      const titulo = document.getElementById('tituloFormCliente');
+      const idInput = document.getElementById('clienteEditId');
+      const nombreEl = document.getElementById('cliNombre');
+      const zonaEl = document.getElementById('cliZona');
+      const encEl = document.getElementById('cliEncargado');
+      const telEl = document.getElementById('cliTelefono');
+      const dirEl = document.getElementById('cliDireccion');
+      const linkEl = document.getElementById('cliLinkUbicacion');
+
+      if (!cont || !idInput) return;
+
+      if (clienteId) {
+        const cli = estadoApp.clientes.find((x) => x.id === clienteId);
+        if (!cli) return;
+        if (titulo) titulo.textContent = 'Editar Bodega / Cliente';
+        idInput.value = cli.id;
+        if (nombreEl) nombreEl.value = cli.nombre || '';
+        if (zonaEl) zonaEl.value = cli.zona || '';
+        if (encEl) encEl.value = cli.encargado || '';
+        if (telEl) telEl.value = cli.telefono || '';
+        if (dirEl) dirEl.value = cli.direccion || '';
+        if (linkEl) linkEl.value = obtenerLinkUbicacionCliente(cli);
+      } else {
+        if (titulo) titulo.textContent = 'Registrar Nueva Bodega';
+        idInput.value = '';
+        if (nombreEl) nombreEl.value = '';
+        if (zonaEl) zonaEl.value = '';
+        if (encEl) encEl.value = '';
+        if (telEl) telEl.value = '';
+        if (dirEl) dirEl.value = '';
+        if (linkEl) linkEl.value = '';
+      }
+
+      cont.classList.remove('hidden');
+      cont.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function cancelarFormCliente() {
+      const cont = document.getElementById('contenedorFormCliente');
+      const idInput = document.getElementById('clienteEditId');
+      if (idInput) idInput.value = '';
+      if (cont) cont.classList.add('hidden');
+    }
+
+    function capturarUbicacionGPSActual() {
+      if (!navigator.geolocation) {
+        mostrarToast('Este dispositivo o navegador no soporta geolocalización GPS.', 'error');
+        return;
+      }
+      mostrarToast('Obteniendo ubicación GPS actual...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const latStr = pos.coords.latitude.toFixed(6);
+          const lngStr = pos.coords.longitude.toFixed(6);
+          const linkEl = document.getElementById('cliLinkUbicacion');
+          if (linkEl) {
+            linkEl.value = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latStr + ',' + lngStr)}`;
+          }
+          mostrarToast('Link de ubicación GPS capturado.', 'exito');
+        },
+        () => {
+          mostrarToast('No se pudo obtener la ubicación GPS. Verifica los permisos del navegador.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    async function guardarCliente() {
+      const idEdit = (document.getElementById('clienteEditId')?.value || '').trim();
+      const nombre = (document.getElementById('cliNombre')?.value || '').trim();
+      const zona = (document.getElementById('cliZona')?.value || '').trim() || 'General';
+      const encargado = (document.getElementById('cliEncargado')?.value || '').trim();
+      const telefono = (document.getElementById('cliTelefono')?.value || '').trim();
+      const direccion = (document.getElementById('cliDireccion')?.value || '').trim();
+      const linkUbicacion = (document.getElementById('cliLinkUbicacion')?.value || '').trim();
+
+      if (!nombre) {
+        mostrarToast('Escribe el nombre de la bodega o cliente.', 'error');
+        return;
+      }
+
+      const coords = extraerCoordenadasDeLink(linkUbicacion);
+      const latParsed = coords ? coords.lat : null;
+      const lngParsed = coords ? coords.lng : null;
+      const actor = usuarioActual?.email || 'Modo Local';
+      const ahora = obtenerFechaHoraActual();
+
+      if (idEdit) {
+        const idx = estadoApp.clientes.findIndex((c) => c.id === idEdit);
+        if (idx !== -1) {
+          estadoApp.clientes[idx] = {
+            ...estadoApp.clientes[idx],
+            nombre,
+            zona,
+            encargado,
+            telefono,
+            direccion,
+            linkUbicacion,
+            lat: latParsed,
+            lng: lngParsed
+          };
+          registrarBitacoraCliente(estadoApp.clientes[idx], 'Editó datos de la bodega');
+          cancelarFormCliente();
+          await persistirCambios('Bodega actualizada correctamente.');
+        }
+      } else {
+        const nuevo = {
+          id: generarId('cli'),
+          nombre,
+          zona,
+          encargado,
+          telefono,
+          direccion,
+          linkUbicacion,
+          lat: latParsed,
+          lng: lngParsed,
+          creadoPor: actor,
+          creadoEn: ahora,
+          actualizadoPor: actor,
+          actualizadoEn: ahora,
+          bitacora: [{ usuario: actor, fecha: ahora, detalle: 'Creó la bodega' }],
+          ventas: []
+        };
+        estadoApp.clientes.unshift(nuevo);
+        clienteExpandidoId = nuevo.id;
+        cancelarFormCliente();
+        await persistirCambios('Nueva bodega agregada.');
+      }
+    }
+
+    async function eliminarCliente(clienteId) {
+      if (!clienteId) return;
+      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
+      if (!cli) return;
+
+      const confirmar = window.confirm(`¿Eliminar la bodega "${cli.nombre}" y todo su historial?`);
+      if (!confirmar) return;
+
+      estadoApp.clientes = estadoApp.clientes.filter((c) => c.id !== clienteId);
+      if (clienteExpandidoId === clienteId) clienteExpandidoId = null;
+      await persistirCambios(`Bodega "${cli.nombre}" eliminada.`);
+    }
+
+    async function alternarEstadoItem(ventaId, itemId) {
+      const actor = usuarioActual?.email || 'Modo Local';
+      const ahora = obtenerFechaHoraActual();
+      let cambiado = false;
+
+      estadoApp.clientes.forEach((c) => {
+        (c.ventas || []).forEach((v) => {
+          if (v.id === ventaId) {
+            (v.items || []).forEach((it) => {
+              if (it.id === itemId) {
+                it.estado = it.estado === 'PAGADO' ? 'PENDIENTE' : 'PAGADO';
+                registrarBitacoraCliente(c, `Marcó "${it.nombre}" como ${it.estado}`);
+                cambiado = true;
+              }
+            });
+          }
+        });
+      });
+
+      if (cambiado) {
+        await persistirCambios('Estado del ítem actualizado.');
+      }
+    }
+
+    async function eliminarItemHistorial(ventaId, itemId) {
+      const actor = usuarioActual?.email || 'Modo Local';
+      const ahora = obtenerFechaHoraActual();
+      let eliminado = false;
+
+      estadoApp.clientes.forEach((c) => {
+        (c.ventas || []).forEach((v) => {
+          if (v.id === ventaId && Array.isArray(v.items)) {
+            const borradoObj = v.items.find((it) => it.id === itemId);
+            const lenAntes = v.items.length;
+            v.items = v.items.filter((it) => it.id !== itemId);
+            if (v.items.length < lenAntes) {
+              registrarBitacoraCliente(c, `Quitó "${borradoObj?.nombre || 'ítem'}" del historial`);
+              eliminado = true;
+            }
+          }
+        });
+        c.ventas = (c.ventas || []).filter((v) => Array.isArray(v.items) && v.items.length > 0);
+      });
+
+      if (eliminado) {
+        await persistirCambios('Ítem eliminado del historial.');
+      }
+    }
+
+    function prepararVistaNuevaVenta(clientePreseleccionadoId = null) {
+      const selCli = document.getElementById('selectVentaCliente');
+      const contFilas = document.getElementById('contenedorFilasVenta');
+      const notaEl = document.getElementById('inputVentaNota');
+      if (!selCli || !contFilas) return;
+
+      if (estadoApp.clientes.length === 0) {
+        selCli.innerHTML = '<option value="">Primero crea una bodega en Clientes</option>';
+      } else {
+        selCli.innerHTML = estadoApp.clientes
+          .map((c) => `<option value="${escaparHTML(c.id)}">${escaparHTML(c.nombre)} (${escaparHTML(c.zona || 'General')})</option>`)
+          .join('');
+        if (clientePreseleccionadoId && estadoApp.clientes.some((c) => c.id === clientePreseleccionadoId)) {
+          selCli.value = clientePreseleccionadoId;
+        }
+      }
+
+      if (notaEl) notaEl.value = '';
+      filaVentaContador = 0;
+      contFilas.innerHTML = '';
+      agregarFilaProductoVenta();
+      actualizarBannerClienteVenta();
+      recalcularTotalesNuevaVenta();
+    }
+
+    function actualizarBannerClienteVenta() {
+      const banner = document.getElementById('bannerClienteVenta');
+      const cliId = document.getElementById('selectVentaCliente')?.value;
+      if (!banner) return;
+
+      const cli = estadoApp.clientes.find((c) => c.id === cliId);
+      if (!cli) {
+        banner.classList.add('hidden');
+        banner.textContent = '';
+        return;
+      }
+      const res = calcularResumenCliente(cli);
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <strong>${escaparHTML(cli.nombre)}</strong> · Zona: ${escaparHTML(cli.zona || 'General')} ·
+        Deuda actual: <strong class="${res.deudaPendiente > 0 ? 'text-terracota-700' : 'text-salvia-700'}">${formatearMoneda(res.deudaPendiente)}</strong>
+      `;
+    }
+
+    function agregarFilaProductoVenta() {
+      const cont = document.getElementById('contenedorFilasVenta');
+      if (!cont) return;
+
+      filaVentaContador += 1;
+      const filaId = 'fila_vta_' + filaVentaContador;
+
+      const opcionesProd = estadoApp.productos.length > 0
+        ? estadoApp.productos.map((p) => `<option value="${escaparHTML(p.id)}" data-precio="${Number(p.precio) || 0}">${escaparHTML(p.nombre)} (${formatearMoneda(p.precio)})</option>`).join('')
+        : '<option value="__MANUAL__" data-precio="0">Producto manual (sin catálogo)</option>';
+
+      const filaHTML = `
+        <div id="${filaId}" class="rounded-2xl bg-crema-100 border border-tierra-200 p-3 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center">
+          <div class="sm:col-span-6">
+            <label class="block text-[10px] font-bold uppercase text-tierra-600 mb-0.5">Producto</label>
+            <select class="sel-prod-vta w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold">
+              ${opcionesProd}
+            </select>
+          </div>
+          <div class="sm:col-span-4">
+            <label class="block text-[10px] font-bold uppercase text-tierra-600 mb-0.5">Cantidad</label>
+            <input type="number" min="1" step="1" value="1" class="inp-cant-vta w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs sm:text-sm font-bold" />
+          </div>
+          <div class="sm:col-span-2 flex sm:justify-end pt-1 sm:pt-4">
+            <button
+              type="button"
+              data-action="quitar-fila-venta"
+              data-fila-id="${filaId}"
+              class="px-3 py-2 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold transition cursor-pointer w-full sm:w-auto"
+            >
+              Quitar
+            </button>
+          </div>
+        </div>
+      `;
+
+      cont.insertAdjacentHTML('beforeend', filaHTML);
+      recalcularTotalesNuevaVenta();
+    }
+
+    function quitarFilaProductoVenta(filaId) {
+      const fila = document.getElementById(filaId);
+      const cont = document.getElementById('contenedorFilasVenta');
+      if (!fila || !cont) return;
+      if (cont.children.length <= 1) {
+        mostrarToast('Debe quedar al menos un producto en la venta.', 'info');
+        return;
+      }
+      fila.remove();
+      recalcularTotalesNuevaVenta();
+    }
+
+    function recalcularTotalesNuevaVenta() {
+      const cont = document.getElementById('contenedorFilasVenta');
+      const totalEl = document.getElementById('totalNuevaVentaDisplay');
+      const cantEl = document.getElementById('resumenCantidadItemsVenta');
+      if (!cont) return;
+
+      let total = 0;
+      let unidades = 0;
+
+      Array.from(cont.children).forEach((fila) => {
+        const sel = fila.querySelector('.sel-prod-vta');
+        const inp = fila.querySelector('.inp-cant-vta');
+        const cant = Math.max(0, Number(inp?.value) || 0);
+        const prodId = sel?.value || '';
+        const prodObj = estadoApp.productos.find((p) => p.id === prodId);
+        const precio = prodObj ? (Number(prodObj.precio) || 0) : 0;
+        total += cant * precio;
+        unidades += cant;
+      });
+
+      if (totalEl) totalEl.textContent = formatearMoneda(total);
+      if (cantEl) cantEl.textContent = `${unidades} ${unidades === 1 ? 'unidad' : 'unidades'}`;
+    }
+
+    async function guardarNuevaVenta() {
+      const cliId = document.getElementById('selectVentaCliente')?.value || '';
+      const estadoInicial = document.getElementById('selectVentaEstado')?.value === 'PAGADO' ? 'PAGADO' : 'PENDIENTE';
+      const nota = (document.getElementById('inputVentaNota')?.value || '').trim();
+      const cont = document.getElementById('contenedorFilasVenta');
+
+      if (!cliId) {
+        mostrarToast('Selecciona o crea primero una bodega en la pestaña Clientes.', 'error');
+        return;
+      }
+
+      const cliIdx = estadoApp.clientes.findIndex((c) => c.id === cliId);
+      if (cliIdx === -1) {
+        mostrarToast('Bodega no encontrada.', 'error');
+        return;
+      }
+
+      const itemsVenta = [];
+      if (cont) {
+        Array.from(cont.children).forEach((fila) => {
+          const sel = fila.querySelector('.sel-prod-vta');
+          const inp = fila.querySelector('.inp-cant-vta');
+          const cant = Math.max(1, Number(inp?.value) || 1);
+          const prodId = sel?.value || '';
+          const prodObj = estadoApp.productos.find((p) => p.id === prodId);
+
+          itemsVenta.push({
+            id: generarId('itm'),
+            productoId: prodObj ? prodObj.id : '',
+            nombre: prodObj ? prodObj.nombre : 'Producto en ruta',
+            cantidad: cant,
+            precioUnitario: prodObj ? (Number(prodObj.precio) || 0) : 0,
+            estado: estadoInicial
+          });
+        });
+      }
+
+      if (itemsVenta.length === 0) {
+        mostrarToast('Agrega al menos un producto a la venta.', 'error');
+        return;
+      }
+
+      const actor = usuarioActual?.email || 'Modo Local';
+      const ahora = obtenerFechaHoraActual();
+
+      if (!Array.isArray(estadoApp.clientes[cliIdx].ventas)) {
+        estadoApp.clientes[cliIdx].ventas = [];
+      }
+
+      estadoApp.clientes[cliIdx].ventas.unshift({
+        id: generarId('vta'),
+        fecha: ahora,
+        nota,
+        items: itemsVenta
+      });
+      const resumenProd = itemsVenta.map((x) => `${x.nombre} x${x.cantidad}`).join(', ');
+      registrarBitacoraCliente(estadoApp.clientes[cliIdx], `Anotó venta (${resumenProd}) como ${estadoInicial}`);
+
+      clienteExpandidoId = estadoApp.clientes[cliIdx].id;
+      await persistirCambios('Venta registrada y cuenta actualizada.');
+      cambiarVista('clientes');
+    }
+
+    function renderMapaYListaGPS() {
+      poblarSelectoresZona();
+      const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
+      const listaEl = document.getElementById('listaPuntosGPS');
+      const contEl = document.getElementById('contadorGPSMapa');
+
+      const clientesFiltrados = estadoApp.clientes.filter((c) => {
+        if (zonaSel !== 'TODAS' && (c.zona || 'General') !== zonaSel) return false;
+        return true;
+      });
+
+      const conUbicacion = clientesFiltrados.filter((c) => Boolean(obtenerLinkUbicacionCliente(c)));
+      const conCoords = conUbicacion.filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
+
+      if (contEl) {
+        contEl.textContent = `${conUbicacion.length} ${conUbicacion.length === 1 ? 'bodega con ubicación' : 'bodegas con ubicación'}`;
+      }
+
+      if (typeof L !== 'undefined') {
+        const mapContainer = document.getElementById('mapaGeneralLeaflet');
+        if (mapContainer) {
+          if (!mapaLeafletInstance) {
+            mapaLeafletInstance = L.map('mapaGeneralLeaflet').setView([10.2469, -67.5958], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              attribution: '&copy; OpenStreetMap'
+            }).addTo(mapaLeafletInstance);
+            capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+          }
+
+          capaMarcadoresLeaflet.clearLayers();
+          const bounds = [];
+
+          conCoords.forEach((c) => {
+            const res = calcularResumenCliente(c);
+            const marker = L.marker([c.lat, c.lng]).addTo(capaMarcadoresLeaflet);
+            marker.bindPopup(`
+              <strong>${escaparHTML(c.nombre)}</strong><br/>
+              Zona: ${escaparHTML(c.zona || 'General')}<br/>
+              Saldo: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong>
+            `);
+            bounds.push([c.lat, c.lng]);
+          });
+
+          setTimeout(() => {
+            if (mapaLeafletInstance) {
+              mapaLeafletInstance.invalidateSize();
+              if (bounds.length > 0) {
+                mapaLeafletInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+              }
+            }
+          }, 120);
+        }
+      }
+
+      if (!listaEl) return;
+      if (conUbicacion.length === 0) {
+        listaEl.innerHTML = `
+          <div class="sm:col-span-2 bg-crema-50 rounded-3xl p-5 border border-tierra-200 text-center text-xs text-tierra-600">
+            No hay bodegas con link de ubicación registrado en esta zona. Puedes pegar el link al crear o editar una bodega.
+          </div>
+        `;
+        return;
+      }
+
+      listaEl.innerHTML = conUbicacion.map((c) => {
+        const res = calcularResumenCliente(c);
+        const urlMaps = obtenerLinkUbicacionCliente(c);
+        return `
+          <div class="bg-crema-50 rounded-2xl p-4 border border-tierra-200 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <div class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(c.nombre)}</div>
+              <div class="text-xs text-tierra-600 truncate">${escaparHTML(c.zona || 'General')} · ${escaparHTML(urlMaps)}</div>
+              <div class="text-[11px] font-bold mt-0.5 ${res.deudaPendiente > 0 ? 'text-terracota-700' : 'text-salvia-700'}">
+                ${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
+              </div>
+            </div>
+            <a
+              href="${escaparHTML(urlMaps)}"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="px-3.5 py-2 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold shrink-0"
+            >
+              Abrir Mapa
+            </a>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderProductos() {
+      const lista = document.getElementById('listaProductosCatalogo');
+      if (!lista) return;
+
+      if (estadoApp.productos.length === 0) {
+        lista.innerHTML = `
+          <div class="sm:col-span-2 lg:col-span-3 bg-crema-50 rounded-3xl p-6 border border-tierra-200 text-center text-xs text-tierra-600">
+            Aún no has creado productos en el catálogo. Usa el formulario de arriba para agregar los tuyos.
+          </div>
+        `;
+        return;
+      }
+
+      lista.innerHTML = estadoApp.productos.map((p) => `
+        <div class="bg-crema-50 rounded-2xl p-4 border border-tierra-200 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <div class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(p.nombre)}</div>
+            <div class="text-xs font-bold text-salvia-700 mt-0.5">${formatearMoneda(p.precio)}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-action="editar-producto"
+              data-producto-id="${escaparHTML(p.id)}"
+              class="px-3 py-1.5 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-bold cursor-pointer"
+            >
+              Editar
+            </button>
+            <button
+              type="button"
+              data-action="eliminar-producto"
+              data-producto-id="${escaparHTML(p.id)}"
+              class="px-3 py-1.5 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-bold cursor-pointer"
+            >
+              Eliminar
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function guardarProducto() {
+      const idEdit = (document.getElementById('productoEditId')?.value || '').trim();
+      const nombre = (document.getElementById('prodNombre')?.value || '').trim();
+      const precio = Math.max(0, Number(document.getElementById('prodPrecio')?.value) || 0);
+
+      if (!nombre) {
+        mostrarToast('Escribe el nombre del producto.', 'error');
+        return;
+      }
+
+      if (idEdit) {
+        const idx = estadoApp.productos.findIndex((p) => p.id === idEdit);
+        if (idx !== -1) {
+          estadoApp.productos[idx] = { ...estadoApp.productos[idx], nombre, precio };
+        }
+        cancelarEdicionProducto();
+        await persistirCambios('Producto actualizado.');
+      } else {
+        estadoApp.productos.push({
+          id: generarId('prod'),
+          nombre,
+          precio
+        });
+        const nombreEl = document.getElementById('prodNombre');
+        const precioEl = document.getElementById('prodPrecio');
+        if (nombreEl) nombreEl.value = '';
+        if (precioEl) precioEl.value = '';
+        await persistirCambios('Producto agregado al catálogo.');
+      }
+    }
+
+    function editarProducto(prodId) {
+      const prod = estadoApp.productos.find((p) => p.id === prodId);
+      if (!prod) return;
+      const idEl = document.getElementById('productoEditId');
+      const nomEl = document.getElementById('prodNombre');
+      const preEl = document.getElementById('prodPrecio');
+      const titEl = document.getElementById('tituloFormProducto');
+      const btnCan = document.getElementById('btnCancelarEdicionProd');
+
+      if (idEl) idEl.value = prod.id;
+      if (nomEl) nomEl.value = prod.nombre;
+      if (preEl) preEl.value = prod.precio;
+      if (titEl) titEl.textContent = 'Editar Producto';
+      if (btnCan) btnCan.classList.remove('hidden');
+    }
+
+    function cancelarEdicionProducto() {
+      const idEl = document.getElementById('productoEditId');
+      const nomEl = document.getElementById('prodNombre');
+      const preEl = document.getElementById('prodPrecio');
+      const titEl = document.getElementById('tituloFormProducto');
+      const btnCan = document.getElementById('btnCancelarEdicionProd');
+
+      if (idEl) idEl.value = '';
+      if (nomEl) nomEl.value = '';
+      if (preEl) preEl.value = '';
+      if (titEl) titEl.textContent = 'Nuevo Producto';
+      if (btnCan) btnCan.classList.add('hidden');
+    }
+
+    async function eliminarProducto(prodId) {
+      if (!prodId) return;
+      estadoApp.productos = estadoApp.productos.filter((p) => p.id !== prodId);
+      await persistirCambios('Producto eliminado del catálogo.');
+    }
+
+    function generarTextoWA(cli) {
+      if (!cli) return '';
+      const res = calcularResumenCliente(cli);
+      const pendientes = [];
+      (cli.ventas || []).forEach((v) => {
+        (v.items || []).forEach((it) => {
+          if (it.estado !== 'PAGADO') {
+            const sub = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+            pendientes.push(`• ${it.nombre} x${it.cantidad} (${formatearMoneda(sub)})`);
+          }
+        });
+      });
+
+      const saludoDestinatario = cli.encargado
+        ? `Hola ${cli.encargado} (bodega *${cli.nombre}*),`
+        : `Hola, le saludamos de *La Colmena* para la bodega *${cli.nombre}*,`;
+
+      const lineas = cli.encargado
+        ? [
+            `${saludoDestinatario} le saludamos de *La Colmena*.`,
+            `Saldo pendiente por cobrar: *${formatearMoneda(res.deudaPendiente)}*.`
+          ]
+        : [
+            `Hola, le saludamos de *La Colmena* respecto a la bodega *${cli.nombre}*.`,
+            `Saldo pendiente por cobrar: *${formatearMoneda(res.deudaPendiente)}*.`
+          ];
+
+      if (pendientes.length > 0) {
+        lineas.push('', 'Detalle pendiente:', ...pendientes);
+      }
+
+      lineas.push(
+        '',
+        'Acá el pago móvil:',
+        '',
+        '0102',
+        '25102144',
+        '04124343646',
+        '',
+        'Al realizar el pago por favor pasar el capture. !!Muchas gracias!!'
+      );
+
+      return lineas.join('\n');
+    }
+
+    function actualizarEnlaceWhatsAppDesdeTextarea() {
+      const cli = estadoApp.clientes.find((c) => c.id === clienteModalWAId);
+      const textoFinal = document.getElementById('textoMensajeWhatsApp')?.value || '';
+      const linkWA = document.getElementById('btnEnlaceWhatsAppDirecto');
+      const digitosTel = (cli?.telefono || '').replace(/\D+/g, '');
+      const waBase = digitosTel ? `https://wa.me/${digitosTel}` : 'https://wa.me/';
+      if (linkWA) {
+        linkWA.href = `${waBase}?text=${encodeURIComponent(textoFinal)}`;
+      }
+    }
+
+    function abrirModalWhatsApp(clienteId) {
+      clienteModalWAId = clienteId;
+      const cli = estadoApp.clientes.find((c) => c.id === clienteModalWAId);
+      if (!cli) return;
+
+      const txtArea = document.getElementById('textoMensajeWhatsApp');
+      if (txtArea) {
+        txtArea.value = generarTextoWA(cli);
+      }
+      actualizarEnlaceWhatsAppDesdeTextarea();
+
+      const modal = document.getElementById('modalWhatsApp');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function cerrarModalWhatsApp() {
+      clienteModalWAId = null;
+      const modal = document.getElementById('modalWhatsApp');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function copiarTextoWhatsApp() {
+      const txt = document.getElementById('textoMensajeWhatsApp')?.value || '';
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        mostrarToast('Mensaje copiado al portapapeles.', 'exito');
+      } catch (e) {
+        mostrarToast('Selecciona y copia el texto del cuadro.', 'info');
+      }
+    }
+
+    function exportarJSON() {
+      const blob = new Blob([JSON.stringify(estadoApp, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `la-colmena-respaldo-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      mostrarToast('Respaldo JSON exportado.', 'exito');
+    }
+
+    async function importarJSON(evento) {
+      const file = evento?.target?.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const parsed = JSON.parse(text);
+        estadoApp = normalizarEstado(parsed);
+        clienteExpandidoId = null;
+        await persistirCambios('Respaldo JSON importado correctamente.');
+      } catch (e) {
+        mostrarToast('El archivo JSON seleccionado no es válido.', 'error');
+      } finally {
+        evento.target.value = '';
+      }
+    }
+
+    function abrirModalReinicio() {
+      const modal = document.getElementById('modalReinicio');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function cerrarModalReinicio() {
+      const modal = document.getElementById('modalReinicio');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function confirmarReinicio() {
+      estadoApp = crearEstadoInicialLimpio();
+      clienteExpandidoId = null;
+      cerrarModalReinicio();
+      await persistirCambios('Aplicación reiniciada desde cero (sin registros de ejemplo).');
+    }
+
+    function cambiarVista(nuevaVista, clientePreseleccionadoId = null) {
+      vistaActual = nuevaVista || 'clientes';
+      const vistas = ['clientes', 'nueva-venta', 'mapa', 'productos'];
+
+      vistas.forEach((v) => {
+        const sec = document.getElementById('vista-' + v);
+        const btn = document.getElementById('nav-' + v);
+        if (sec) sec.classList.toggle('hidden', v !== vistaActual);
+        if (btn) {
+          if (v === vistaActual) {
+            btn.className = 'nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-crema-50 text-tierra-900 shadow-sm cursor-pointer';
+          } else {
+            btn.className = 'nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer';
+          }
+        }
+      });
+
+      if (vistaActual === 'nueva-venta') {
+        prepararVistaNuevaVenta(clientePreseleccionadoId);
+      } else if (vistaActual === 'mapa') {
+        renderMapaYListaGPS();
+      } else if (vistaActual === 'productos') {
+        renderProductos();
+      } else {
+        renderListaClientes();
+      }
+    }
+
+    function renderTodo() {
+      renderKPIs();
+      renderListaClientes();
+      renderProductos();
+      if (vistaActual === 'mapa') {
+        renderMapaYListaGPS();
+      }
+    }
+
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-action]');
+      if (!trigger) return;
+      const action = trigger.getAttribute('data-action');
+
+      switch (action) {
+        case 'entrar-modo-local':
+          window.abrirAppConUsuario({ email: 'Modo Local', uid: 'local', tipo: 'local' }, true);
+          break;
+        case 'alternar-modo-auth':
+          alternarModoAuth();
+          break;
+        case 'toggle-panel-firebase':
+          togglePanelFirebase();
+          break;
+        case 'limpiar-firebase':
+          limpiarFirebase();
+          break;
+        case 'probar-firebase':
+          inicializarFirebaseSiHayConfig();
+          break;
+        case 'guardar-firebase':
+          guardarYActivarFirebase();
+          break;
+        case 'cerrar-sesion':
+          cerrarSesion();
+          break;
+        case 'cambiar-vista':
+          cambiarVista(trigger.getAttribute('data-vista'));
+          break;
+        case 'cerrar-toast':
+          ocultarToast();
+          break;
+        case 'toggle-form-cliente':
+          abrirFormCliente(null);
+          break;
+        case 'editar-cliente':
+          abrirFormCliente(trigger.getAttribute('data-cliente-id'));
+          break;
+        case 'eliminar-cliente':
+          eliminarCliente(trigger.getAttribute('data-cliente-id'));
+          break;
+        case 'cancelar-form-cliente':
+          cancelarFormCliente();
+          break;
+        case 'capturar-gps':
+          capturarUbicacionGPSActual();
+          break;
+        case 'toggle-acordeon':
+          toggleAcordeonCliente(trigger.getAttribute('data-cliente-id'));
+          break;
+        case 'alternar-item':
+          alternarEstadoItem(trigger.getAttribute('data-venta-id'), trigger.getAttribute('data-item-id'));
+          break;
+        case 'eliminar-item':
+          eliminarItemHistorial(trigger.getAttribute('data-venta-id'), trigger.getAttribute('data-item-id'));
+          break;
+        case 'abrir-wa':
+          abrirModalWhatsApp(trigger.getAttribute('data-cliente-id'));
+          break;
+        case 'cerrar-modal-wa':
+          cerrarModalWhatsApp();
+          break;
+        case 'copiar-texto-wa':
+          copiarTextoWhatsApp();
+          break;
+        case 'anotar-compra-cliente':
+          cambiarVista('nueva-venta', trigger.getAttribute('data-cliente-id'));
+          break;
+        case 'agregar-fila-venta':
+          agregarFilaProductoVenta();
+          break;
+        case 'quitar-fila-venta':
+          quitarFilaProductoVenta(trigger.getAttribute('data-fila-id'));
+          break;
+        case 'editar-producto':
+          editarProducto(trigger.getAttribute('data-producto-id'));
+          break;
+        case 'eliminar-producto':
+          eliminarProducto(trigger.getAttribute('data-producto-id'));
+          break;
+        case 'cancelar-edicion-producto':
+          cancelarEdicionProducto();
+          break;
+        case 'exportar-json':
+          exportarJSON();
+          break;
+        case 'abrir-reinicio':
+          abrirModalReinicio();
+          break;
+        case 'cerrar-reinicio':
+          cerrarModalReinicio();
+          break;
+        case 'confirmar-reinicio':
+          confirmarReinicio();
+          break;
+      }
+    });
+
+    document.addEventListener('submit', (e) => {
+      const form = e.target.closest('form[data-action]');
+      if (!form) return;
+      e.preventDefault();
+      const action = form.getAttribute('data-action');
+      if (action === 'submit-auth') manejarSubmitAuth();
+      else if (action === 'guardar-cliente') guardarCliente();
+      else if (action === 'guardar-venta') guardarNuevaVenta();
+      else if (action === 'guardar-producto') guardarProducto();
+    });
+
+    document.addEventListener('input', (e) => {
+      const target = e.target;
+      if (!target) return;
+      if (target.id === 'buscadorClientes') {
+        renderListaClientes();
+      } else if (target.classList.contains('inp-cant-vta')) {
+        recalcularTotalesNuevaVenta();
+      } else if (target.id === 'textoMensajeWhatsApp') {
+        actualizarEnlaceWhatsAppDesdeTextarea();
+      }
+    });
+
+    document.addEventListener('change', (e) => {
+      const target = e.target;
+      if (!target) return;
+      if (target.id === 'filtroZonaClientes' || target.id === 'filtroEstadoClientes') {
+        renderListaClientes();
+      } else if (target.id === 'filtroZonaMapa') {
+        renderMapaYListaGPS();
+      } else if (target.id === 'selectVentaCliente') {
+        actualizarBannerClienteVenta();
+      } else if (target.id === 'selectVentaEstado' || target.classList.contains('sel-prod-vta')) {
+        recalcularTotalesNuevaVenta();
+      } else if (target.id === 'inputImportarJSON') {
+        importarJSON(e);
+      }
+    });
+
+    async function arrancarAppSegura() {
+      cargarEstadoLocal();
+      await inicializarFirebaseSiHayConfig();
+      try {
+        const sesionLocal = localStorage.getItem(SESION_LOCAL_KEY);
+        if (sesionLocal) {
+          window.abrirAppConUsuario(JSON.parse(sesionLocal), false);
+          return;
+        }
+      } catch (e) {}
+      renderTodo();
+    }
+
+    if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      const swScript = `
+        const CACHE_NAME = 'la-colmena-pwa-v1';
+        self.addEventListener('install', (e) => {
+          self.skipWaiting();
+        });
+        self.addEventListener('activate', (e) => {
+          e.waitUntil(self.clients.claim());
+        });
+        self.addEventListener('fetch', (event) => {
+          if (event.request.method !== 'GET') return;
+          event.respondWith(
+            fetch(event.request).catch(() => caches.match(event.request))
+          );
+        });
+      `;
+      const swBlob = new Blob([swScript], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).catch(() => {});
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', arrancarAppSegura);
+    } else {
+      arrancarAppSegura();
+    }
+  </script>
+</body>
+</html>
