@@ -91,14 +91,22 @@
       touch-action: manipulation;
     }
     #mapaGeneralLeaflet {
-      height: 320px;
+      height: 340px;
       width: 100%;
       z-index: 10;
+      background-color: #EAE4D9;
     }
     @media (min-width: 768px) {
       #mapaGeneralLeaflet {
-        height: 400px;
+        height: 420px;
       }
+    }
+    .leaflet-container .leaflet-tile-pane img.leaflet-tile {
+      image-rendering: -webkit-optimize-contrast;
+      filter: contrast(1.06) saturate(1.08);
+    }
+    html.dark-mode .leaflet-container .leaflet-tile-pane img.leaflet-tile {
+      filter: brightness(0.86) contrast(1.12) saturate(0.95);
     }
 
     html.dark-mode body {
@@ -934,12 +942,12 @@
           </select>
         </div>
 
-        <!-- Barra interactiva para marcar ubicación de una bodega en el mapa -->
+        <!-- Barra interactiva para marcar o quitar ubicación de una bodega en el mapa -->
         <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-            <div class="sm:col-span-6">
+            <div class="sm:col-span-5">
               <label for="selectBodegaMarcarMapa" class="block text-xs font-bold text-tierra-800 mb-1">
-                Bodega a marcar en el mapa
+                Bodega en el mapa
               </label>
               <select
                 id="selectBodegaMarcarMapa"
@@ -949,7 +957,7 @@
               </select>
             </div>
 
-            <div class="sm:col-span-6 flex flex-wrap gap-2">
+            <div class="sm:col-span-7 flex flex-wrap gap-2">
               <button
                 type="button"
                 id="btnModoMarcarMapa"
@@ -964,6 +972,13 @@
                 class="py-2.5 px-3.5 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer"
               >
                 Marcar con mi GPS
+              </button>
+              <button
+                type="button"
+                data-action="quitar-marca-mapa-seleccionada"
+                class="py-2.5 px-3.5 rounded-2xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold border border-terracota-500/30 transition cursor-pointer"
+              >
+                Quitar marca
               </button>
             </div>
           </div>
@@ -1223,26 +1238,51 @@
       if (!link || typeof link !== 'string') return null;
       const texto = decodeURIComponent(link.trim());
 
-      // Patrones comunes en enlaces de Google Maps / coordenadas
+      // Patrones comunes en enlaces de Google Maps, Waze, OSM o coordenadas directas
       const patrones = [
-        /@(-?\d+\.\d+),(-?\d+\.\d+)/,
-        /[?&]q=(-?\d+\.\d+),(-?\d+\.\d+)/,
-        /[?&]query=(-?\d+\.\d+),(-?\d+\.\d+)/,
-        /[?&]ll=(-?\d+\.\d+),(-?\d+\.\d+)/,
-        /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/,
-        /^\s*(-?\d+\.\d+)\s*,\s*(-?\d+\.\d+)\s*$/
+        /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+        /[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+        /[?&]query=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+        /[?&]ll=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+        /[?&]center=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
+        /[?&]mlat=(-?\d+(?:\.\d+)?)&mlon=(-?\d+(?:\.\d+)?)/,
+        /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
+        /!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/,
+        /\b(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})\b/,
+        /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/
       ];
 
-      for (const re of patrones) {
-        const match = texto.match(re);
+      for (let i = 0; i < patrones.length; i++) {
+        const match = texto.match(patrones[i]);
         if (match) {
-          const lat = parseFloat(match[1]);
-          const lng = parseFloat(match[2]);
+          // El patrón de !2dLNG!3dLAT tiene longitud primero y latitud segundo
+          const esLngLat = patrones[i].source.includes('!2d');
+          const lat = parseFloat(esLngLat ? match[2] : match[1]);
+          const lng = parseFloat(esLngLat ? match[1] : match[2]);
           if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
             return { lat, lng };
           }
         }
       }
+      return null;
+    }
+
+    async function geocodificarDireccionSiEsPosible(direccion, zona) {
+      const consulta = [direccion, zona, 'Venezuela'].map((s) => (s || '').trim()).filter(Boolean).join(', ');
+      if (!consulta || consulta === 'Venezuela') return null;
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(consulta)}`;
+        const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!resp.ok) return null;
+        const datos = await resp.json();
+        if (Array.isArray(datos) && datos.length > 0) {
+          const lat = parseFloat(datos[0].lat);
+          const lng = parseFloat(datos[0].lon);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            return { lat, lng };
+          }
+        }
+      } catch (e) {}
       return null;
     }
 
@@ -2106,9 +2146,26 @@
         return;
       }
 
-      const coords = extraerCoordenadasDeLink(linkUbicacion);
-      const latParsed = coords ? coords.lat : null;
-      const lngParsed = coords ? coords.lng : null;
+      let coords = extraerCoordenadasDeLink(linkUbicacion);
+      let linkFinal = linkUbicacion;
+      let marcadoAutomatico = false;
+
+      if (!coords && (direccion || zona)) {
+        coords = await geocodificarDireccionSiEsPosible(direccion, zona);
+        if (coords && !linkFinal) {
+          linkFinal = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coords.lat.toFixed(6) + ',' + coords.lng.toFixed(6))}`;
+        }
+      }
+
+      const latParsed = coords ? Number(Number(coords.lat).toFixed(6)) : null;
+      const lngParsed = coords ? Number(Number(coords.lng).toFixed(6)) : null;
+      if (Number.isFinite(latParsed) && Number.isFinite(lngParsed)) {
+        marcadoAutomatico = true;
+        if (!linkFinal) {
+          linkFinal = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latParsed + ',' + lngParsed)}`;
+        }
+      }
+
       const actor = usuarioActual?.email || 'Modo Local';
       const ahora = obtenerFechaHoraActual();
 
@@ -2122,13 +2179,27 @@
             encargado,
             telefono,
             direccion,
-            linkUbicacion,
+            linkUbicacion: linkFinal,
             lat: latParsed,
             lng: lngParsed
           };
-          registrarBitacoraCliente(estadoApp.clientes[idx], 'Editó datos de la bodega');
+          registrarBitacoraCliente(
+            estadoApp.clientes[idx],
+            marcadoAutomatico
+              ? `Editó datos y marcó automáticamente en el mapa (${latParsed}, ${lngParsed})`
+              : 'Editó datos de la bodega'
+          );
           cancelarFormCliente();
-          await persistirCambios('Bodega actualizada correctamente.');
+          await persistirCambios(
+            marcadoAutomatico
+              ? 'Bodega actualizada y marcada automáticamente en el mapa.'
+              : 'Bodega actualizada correctamente.'
+          );
+          if (marcadoAutomatico) {
+            const selMapa = document.getElementById('selectBodegaMarcarMapa');
+            if (selMapa) selMapa.value = estadoApp.clientes[idx].id;
+            if (vistaActual === 'mapa') renderMapaYListaGPS();
+          }
         }
       } else {
         const nuevo = {
@@ -2138,20 +2209,35 @@
           encargado,
           telefono,
           direccion,
-          linkUbicacion,
+          linkUbicacion: linkFinal,
           lat: latParsed,
           lng: lngParsed,
           creadoPor: actor,
           creadoEn: ahora,
           actualizadoPor: actor,
           actualizadoEn: ahora,
-          bitacora: [{ usuario: actor, fecha: ahora, detalle: 'Creó la bodega' }],
+          bitacora: [{
+            usuario: actor,
+            fecha: ahora,
+            detalle: marcadoAutomatico
+              ? `Creó la bodega y la marcó en el mapa (${latParsed}, ${lngParsed})`
+              : 'Creó la bodega'
+          }],
           ventas: []
         };
         estadoApp.clientes.unshift(nuevo);
         clienteExpandidoId = nuevo.id;
         cancelarFormCliente();
-        await persistirCambios('Nueva bodega agregada.');
+        await persistirCambios(
+          marcadoAutomatico
+            ? 'Nueva bodega agregada y marcada automáticamente en el mapa.'
+            : 'Nueva bodega agregada.'
+        );
+        if (marcadoAutomatico) {
+          const selMapa = document.getElementById('selectBodegaMarcarMapa');
+          if (selMapa) selMapa.value = nuevo.id;
+          if (vistaActual === 'mapa') renderMapaYListaGPS();
+        }
       }
     }
 
@@ -2700,6 +2786,27 @@
       await persistirCambios(`Ubicación guardada para "${estadoApp.clientes[idx].nombre}".`);
     }
 
+    async function quitarMarcaUbicacionBodega(clienteId = null) {
+      const targetId = clienteId || (document.getElementById('selectBodegaMarcarMapa')?.value || '');
+      if (!targetId) {
+        mostrarToast('Selecciona primero una bodega para quitar su marca.', 'error');
+        return;
+      }
+      const idx = estadoApp.clientes.findIndex((c) => c.id === targetId);
+      if (idx === -1) {
+        mostrarToast('Bodega no encontrada.', 'error');
+        return;
+      }
+      estadoApp.clientes[idx] = {
+        ...estadoApp.clientes[idx],
+        lat: null,
+        lng: null,
+        linkUbicacion: ''
+      };
+      registrarBitacoraCliente(estadoApp.clientes[idx], 'Quitó la marca de ubicación del mapa');
+      await persistirCambios(`Marca quitada para "${estadoApp.clientes[idx].nombre}".`);
+    }
+
     function marcarBodegaSeleccionadaConGPS() {
       const cliId = document.getElementById('selectBodegaMarcarMapa')?.value || '';
       if (!cliId) {
@@ -2747,10 +2854,34 @@
         const mapContainer = document.getElementById('mapaGeneralLeaflet');
         if (mapContainer) {
           if (!mapaLeafletInstance) {
-            mapaLeafletInstance = L.map('mapaGeneralLeaflet').setView([10.2469, -67.5958], 13);
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-              attribution: '&copy; OpenStreetMap'
-            }).addTo(mapaLeafletInstance);
+            mapaLeafletInstance = L.map('mapaGeneralLeaflet', {
+              detectRetina: true
+            }).setView([10.2469, -67.5958], 13);
+            const capaOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              attribution: '&copy; OpenStreetMap contributors',
+              maxZoom: 19
+            });
+
+            const capaEsriCalles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+              attribution: 'Tiles &copy; Esri',
+              maxZoom: 19
+            });
+
+            const capaEsriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+              attribution: 'Tiles &copy; Esri',
+              maxZoom: 19
+            });
+
+            capaOSM.addTo(mapaLeafletInstance);
+            L.control.layers(
+              {
+                'Calles OSM': capaOSM,
+                'Calles Esri': capaEsriCalles,
+                'Topo Esri': capaEsriTopo
+              },
+              {},
+              { position: 'topright', collapsed: true }
+            ).addTo(mapaLeafletInstance);
             capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
 
             mapaLeafletInstance.on('click', (ev) => {
@@ -2811,14 +2942,25 @@
                 ${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
               </div>
             </div>
-            <a
-              href="${escaparHTML(urlMaps)}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="px-3.5 py-2 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold shrink-0"
-            >
-              Abrir Mapa
-            </a>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <a
+                href="${escaparHTML(urlMaps)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-3 py-2 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold"
+              >
+                Abrir Mapa
+              </a>
+              <button
+                type="button"
+                data-action="quitar-marca-mapa"
+                data-cliente-id="${escaparHTML(c.id)}"
+                class="px-2.5 py-2 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold transition cursor-pointer"
+                title="Quitar marca de ubicación"
+              >
+                Quitar
+              </button>
+            </div>
           </div>
         `;
       }).join('');
@@ -3336,6 +3478,12 @@
           break;
         case 'marcar-bodega-gps':
           marcarBodegaSeleccionadaConGPS();
+          break;
+        case 'quitar-marca-mapa-seleccionada':
+          quitarMarcaUbicacionBodega(null);
+          break;
+        case 'quitar-marca-mapa':
+          quitarMarcaUbicacionBodega(trigger.getAttribute('data-cliente-id'));
           break;
         case 'toggle-tema':
           toggleTemaClaroOscuro();
