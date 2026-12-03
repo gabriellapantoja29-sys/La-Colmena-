@@ -385,14 +385,14 @@
         </div>
       </div>
 
-      <!-- 4 PESTAÑAS DE NAVEGACIÓN -->
-      <nav class="max-w-5xl mx-auto px-2 sm:px-5 pb-2.5 pt-0.5 grid grid-cols-4 gap-1.5" aria-label="Navegación principal">
+      <!-- 5 PESTAÑAS DE NAVEGACIÓN -->
+      <nav class="max-w-5xl mx-auto px-2 sm:px-5 pb-2.5 pt-0.5 grid grid-cols-5 gap-1 sm:gap-1.5" aria-label="Navegación principal">
         <button
           id="nav-clientes"
           type="button"
           data-action="cambiar-vista"
           data-vista="clientes"
-          class="nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-crema-50 text-tierra-900 shadow-sm cursor-pointer"
+          class="nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-crema-50 text-tierra-900 shadow-sm cursor-pointer"
         >
           <span>Clientes</span>
         </button>
@@ -402,9 +402,19 @@
           type="button"
           data-action="cambiar-vista"
           data-vista="nueva-venta"
-          class="nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
+          class="nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
         >
           <span>Nueva Venta</span>
+        </button>
+
+        <button
+          id="nav-ventas-fecha"
+          type="button"
+          data-action="cambiar-vista"
+          data-vista="ventas-fecha"
+          class="nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
+        >
+          <span>Por Fecha</span>
         </button>
 
         <button
@@ -412,7 +422,7 @@
           type="button"
           data-action="cambiar-vista"
           data-vista="mapa"
-          class="nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
+          class="nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
         >
           <span>Mapa Ruta</span>
         </button>
@@ -422,7 +432,7 @@
           type="button"
           data-action="cambiar-vista"
           data-vista="productos"
-          class="nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
+          class="nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
         >
           <span>Productos</span>
         </button>
@@ -743,6 +753,86 @@
             Guardar Venta y Actualizar Cuenta
           </button>
         </form>
+      </section>
+
+      <!-- ===================================================================
+           VISTA: VENTAS POR FECHA (CLIENTES VISITADOS Y PRODUCTOS VENDIDOS)
+           =================================================================== -->
+      <section id="vista-ventas-fecha" class="vista-seccion hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
+              Ventas por Fecha
+            </h2>
+            <p class="text-xs text-tierra-600">
+              Consulta qué clientes/bodegas compraron cada día y qué productos llevaron.
+            </p>
+          </div>
+        </div>
+
+        <!-- Selector de fecha y acceso rápido -->
+        <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
+            <div>
+              <label for="filtroFechaExacta" class="block text-xs font-bold text-tierra-800 mb-1">
+                Elegir día puntual
+              </label>
+              <input
+                type="date"
+                id="filtroFechaExacta"
+                class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+              />
+            </div>
+
+            <div>
+              <label for="filtroFechaRegistrada" class="block text-xs font-bold text-tierra-800 mb-1">
+                O elegir día con ventas registradas
+              </label>
+              <select
+                id="filtroFechaRegistrada"
+                class="w-full rounded-2xl border border-tierra-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-tierra-800 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+              >
+                <option value="TODAS">Todos los días registrados</option>
+              </select>
+            </div>
+
+            <div class="flex gap-2">
+              <button
+                type="button"
+                data-action="fecha-hoy"
+                class="flex-1 py-2.5 px-3 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold transition cursor-pointer"
+              >
+                Hoy
+              </button>
+              <button
+                type="button"
+                data-action="fecha-todas"
+                class="flex-1 py-2.5 px-3 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold transition cursor-pointer"
+              >
+                Ver todos
+              </button>
+            </div>
+          </div>
+
+          <!-- Resumen rápido del filtro seleccionado -->
+          <div class="grid grid-cols-3 gap-2 pt-1 text-center">
+            <div class="rounded-2xl bg-crema-100 p-2.5 border border-tierra-200">
+              <div class="text-[10px] font-bold uppercase text-tierra-600">Total del Día</div>
+              <div id="resumenFechaTotal" class="text-sm sm:text-base font-extrabold text-tierra-900 mt-0.5">$0.00</div>
+            </div>
+            <div class="rounded-2xl bg-salvia-100/70 p-2.5 border border-salvia-500/25">
+              <div class="text-[10px] font-bold uppercase text-salvia-700">Cobrado</div>
+              <div id="resumenFechaCobrado" class="text-sm sm:text-base font-extrabold text-salvia-700 mt-0.5">$0.00</div>
+            </div>
+            <div class="rounded-2xl bg-terracota-100/80 p-2.5 border border-terracota-500/25">
+              <div class="text-[10px] font-bold uppercase text-terracota-700">Por Cobrar</div>
+              <div id="resumenFechaPendiente" class="text-sm sm:text-base font-extrabold text-terracota-700 mt-0.5">$0.00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Listado agrupado por día y cliente -->
+        <div id="contenedorVentasPorFecha" class="space-y-4"></div>
       </section>
 
       <!-- ===================================================================
@@ -2175,6 +2265,234 @@
       cambiarVista('clientes');
     }
 
+    function obtenerFechaSoloYYYYMMDD(fechaStr) {
+      if (!fechaStr || typeof fechaStr !== 'string') return '';
+      const limpia = fechaStr.trim();
+      const match = limpia.match(/^(\d{4}-\d{2}-\d{2})/);
+      return match ? match[1] : limpia.slice(0, 10);
+    }
+
+    function obtenerFechaHoyLocalYYYYMMDD() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function formatearFechaLegible(yyyyMmDd) {
+      if (!yyyyMmDd || yyyyMmDd.length < 10) return yyyyMmDd || 'Sin fecha';
+      const partes = yyyyMmDd.split('-');
+      if (partes.length !== 3) return yyyyMmDd;
+      return `${partes[2]}/${partes[1]}/${partes[0]}`;
+    }
+
+    function renderVentasPorFecha(forzarFecha = undefined) {
+      const contenedor = document.getElementById('contenedorVentasPorFecha');
+      const inpFecha = document.getElementById('filtroFechaExacta');
+      const selFecha = document.getElementById('filtroFechaRegistrada');
+      const elTotal = document.getElementById('resumenFechaTotal');
+      const elCobrado = document.getElementById('resumenFechaCobrado');
+      const elPendiente = document.getElementById('resumenFechaPendiente');
+      if (!contenedor) return;
+
+      // Recolectar todas las ventas de todos los clientes
+      const todasVentas = [];
+      const fechasSet = new Set();
+
+      estadoApp.clientes.forEach((c) => {
+        (c.ventas || []).forEach((v) => {
+          const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
+          if (dia) fechasSet.add(dia);
+          todasVentas.push({
+            clienteId: c.id,
+            clienteNombre: c.nombre || 'Cliente',
+            clienteZona: c.zona || 'General',
+            ventaId: v.id,
+            fechaCompleta: v.fecha || '',
+            dia,
+            nota: v.nota || '',
+            items: Array.isArray(v.items) ? v.items : []
+          });
+        });
+      });
+
+      const fechasOrdenadas = Array.from(fechasSet).sort((a, b) => b.localeCompare(a));
+
+      if (selFecha) {
+        const prevSel = selFecha.value;
+        selFecha.innerHTML = '<option value="TODAS">Todos los días registrados (' + fechasOrdenadas.length + ')</option>' +
+          fechasOrdenadas.map((f) => `<option value="${escaparHTML(f)}">${escaparHTML(formatearFechaLegible(f))}</option>`).join('');
+        if (forzarFecha !== undefined) {
+          selFecha.value = forzarFecha && fechasOrdenadas.includes(forzarFecha) ? forzarFecha : 'TODAS';
+        } else if (Array.from(selFecha.options).some((o) => o.value === prevSel)) {
+          selFecha.value = prevSel;
+        }
+      }
+
+      if (forzarFecha !== undefined && inpFecha) {
+        inpFecha.value = forzarFecha || '';
+      }
+
+      const fechaFiltro = (inpFecha?.value || '').trim();
+
+      const ventasFiltradas = fechaFiltro
+        ? todasVentas.filter((v) => v.dia === fechaFiltro)
+        : todasVentas;
+
+      let sumTotal = 0;
+      let sumCobrado = 0;
+      let sumPendiente = 0;
+
+      ventasFiltradas.forEach((v) => {
+        v.items.forEach((it) => {
+          const sub = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+          sumTotal += sub;
+          if (it.estado === 'PAGADO') sumCobrado += sub;
+          else sumPendiente += sub;
+        });
+      });
+
+      if (elTotal) elTotal.textContent = formatearMoneda(sumTotal);
+      if (elCobrado) elCobrado.textContent = formatearMoneda(sumCobrado);
+      if (elPendiente) elPendiente.textContent = formatearMoneda(sumPendiente);
+
+      if (ventasFiltradas.length === 0) {
+        contenedor.innerHTML = `
+          <div class="bg-crema-50 rounded-3xl p-6 sm:p-8 border border-tierra-200 text-center space-y-2">
+            <div class="text-sm font-extrabold text-tierra-900">
+              ${fechaFiltro ? 'No hay ventas registradas el ' + escaparHTML(formatearFechaLegible(fechaFiltro)) : 'Aún no hay ventas registradas'}
+            </div>
+            <p class="text-xs text-tierra-600 max-w-md mx-auto">
+              ${fechaFiltro
+                ? 'Prueba eligiendo otra fecha arriba o toca "Ver todos" para revisar todos los días con entregas.'
+                : 'Cuando registres entregas en "Nueva Venta", aquí verás cada día qué clientes compraron y qué llevaron.'}
+            </p>
+          </div>
+        `;
+        return;
+      }
+
+      // Agrupar por día (descendente) y dentro de cada día por cliente
+      const gruposPorDia = new Map();
+      ventasFiltradas.forEach((v) => {
+        const keyDia = v.dia || 'Sin fecha';
+        if (!gruposPorDia.has(keyDia)) gruposPorDia.set(keyDia, []);
+        gruposPorDia.get(keyDia).push(v);
+      });
+
+      const diasKeys = Array.from(gruposPorDia.keys()).sort((a, b) => b.localeCompare(a));
+
+      contenedor.innerHTML = diasKeys.map((diaKey) => {
+        const ventasDelDia = gruposPorDia.get(diaKey) || [];
+        // Agrupar por cliente dentro del día
+        const clientesMap = new Map();
+        let totalDia = 0;
+
+        ventasDelDia.forEach((v) => {
+          if (!clientesMap.has(v.clienteId)) {
+            clientesMap.set(v.clienteId, {
+              clienteId: v.clienteId,
+              clienteNombre: v.clienteNombre,
+              clienteZona: v.clienteZona,
+              entregas: []
+            });
+          }
+          clientesMap.get(v.clienteId).entregas.push(v);
+          v.items.forEach((it) => {
+            totalDia += (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+          });
+        });
+
+        const clientesDiaArr = Array.from(clientesMap.values());
+
+        return `
+          <div class="bg-crema-50 rounded-3xl border border-tierra-200 shadow-2xs overflow-hidden">
+            <div class="bg-tierra-900 text-crema-50 px-4 sm:px-5 py-3 flex items-center justify-between gap-2">
+              <div>
+                <div class="text-xs sm:text-sm font-extrabold">
+                  Fecha: ${escaparHTML(formatearFechaLegible(diaKey))}
+                </div>
+                <div class="text-[11px] text-tierra-300">
+                  ${clientesDiaArr.length} ${clientesDiaArr.length === 1 ? 'cliente atendido' : 'clientes atendidos'} · ${ventasDelDia.length} ${ventasDelDia.length === 1 ? 'entrega' : 'entregas'}
+                </div>
+              </div>
+              <div class="text-right">
+                <div class="text-[10px] uppercase tracking-wide text-tierra-300">Total del día</div>
+                <div class="text-sm sm:text-base font-extrabold text-crema-50">${formatearMoneda(totalDia)}</div>
+              </div>
+            </div>
+
+            <div class="p-3.5 sm:p-4 space-y-3">
+              ${clientesDiaArr.map((cliGrupo) => {
+                let subtotalClienteDia = 0;
+                cliGrupo.entregas.forEach((ent) => {
+                  ent.items.forEach((it) => {
+                    subtotalClienteDia += (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+                  });
+                });
+
+                return `
+                  <div class="rounded-2xl bg-white border border-tierra-200 p-3.5 space-y-2.5">
+                    <div class="flex items-center justify-between gap-2 border-b border-crema-200 pb-2">
+                      <div class="min-w-0">
+                        <div class="font-extrabold text-sm text-tierra-900 truncate">
+                          ${escaparHTML(cliGrupo.clienteNombre)}
+                        </div>
+                        <div class="text-[11px] text-tierra-600">
+                          Zona: ${escaparHTML(cliGrupo.clienteZona)}
+                        </div>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-crema-100 text-tierra-900 border border-tierra-200">
+                          ${formatearMoneda(subtotalClienteDia)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div class="space-y-1.5">
+                      ${cliGrupo.entregas.map((ent) => {
+                        const horaStr = ent.fechaCompleta.includes(' ') ? ent.fechaCompleta.split(' ')[1] : '';
+                        return `
+                          <div class="space-y-1">
+                            ${horaStr || ent.nota ? `
+                              <div class="text-[11px] text-tierra-600 flex flex-wrap items-center gap-2">
+                                ${horaStr ? `<span class="font-semibold">Hora: ${escaparHTML(horaStr)}</span>` : ''}
+                                ${ent.nota ? `<span class="italic text-tierra-700">· Nota: ${escaparHTML(ent.nota)}</span>` : ''}
+                              </div>
+                            ` : ''}
+                            ${ent.items.map((it) => {
+                              const subItem = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+                              const esPagado = it.estado === 'PAGADO';
+                              return `
+                                <div class="flex items-center justify-between gap-2 text-xs bg-crema-100/70 rounded-xl px-2.5 py-1.5">
+                                  <div class="min-w-0">
+                                    <span class="font-bold text-tierra-900">${escaparHTML(it.nombre)}</span>
+                                    <span class="text-tierra-700 font-semibold"> × ${Number(it.cantidad) || 1}</span>
+                                    <span class="text-tierra-600 text-[11px]"> (${formatearMoneda(it.precioUnitario)} c/u)</span>
+                                  </div>
+                                  <div class="flex items-center gap-2 shrink-0">
+                                    <span class="font-extrabold text-tierra-900">${formatearMoneda(subItem)}</span>
+                                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${esPagado
+                                      ? 'bg-salvia-100 text-salvia-700'
+                                      : 'bg-terracota-100 text-terracota-700'}">
+                                      ${esPagado ? 'PAGADO' : 'PENDIENTE'}
+                                    </span>
+                                  </div>
+                                </div>
+                              `;
+                            }).join('')}
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderMapaYListaGPS() {
       poblarSelectoresZona();
       const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
@@ -2508,7 +2826,7 @@
 
     function cambiarVista(nuevaVista, clientePreseleccionadoId = null) {
       vistaActual = nuevaVista || 'clientes';
-      const vistas = ['clientes', 'nueva-venta', 'mapa', 'productos'];
+      const vistas = ['clientes', 'nueva-venta', 'ventas-fecha', 'mapa', 'productos'];
 
       vistas.forEach((v) => {
         const sec = document.getElementById('vista-' + v);
@@ -2516,15 +2834,17 @@
         if (sec) sec.classList.toggle('hidden', v !== vistaActual);
         if (btn) {
           if (v === vistaActual) {
-            btn.className = 'nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-crema-50 text-tierra-900 shadow-sm cursor-pointer';
+            btn.className = 'nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-crema-50 text-tierra-900 shadow-sm cursor-pointer';
           } else {
-            btn.className = 'nav-btn py-2.5 px-2 rounded-2xl text-xs sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer';
+            btn.className = 'nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-sm font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer';
           }
         }
       });
 
       if (vistaActual === 'nueva-venta') {
         prepararVistaNuevaVenta(clientePreseleccionadoId);
+      } else if (vistaActual === 'ventas-fecha') {
+        renderVentasPorFecha();
       } else if (vistaActual === 'mapa') {
         renderMapaYListaGPS();
       } else if (vistaActual === 'productos') {
@@ -2538,7 +2858,9 @@
       renderKPIs();
       renderListaClientes();
       renderProductos();
-      if (vistaActual === 'mapa') {
+      if (vistaActual === 'ventas-fecha') {
+        renderVentasPorFecha();
+      } else if (vistaActual === 'mapa') {
         renderMapaYListaGPS();
       }
     }
@@ -2639,6 +2961,12 @@
         case 'confirmar-reinicio':
           confirmarReinicio();
           break;
+        case 'fecha-hoy':
+          renderVentasPorFecha(obtenerFechaHoyLocalYYYYMMDD());
+          break;
+        case 'fecha-todas':
+          renderVentasPorFecha('');
+          break;
       }
     });
 
@@ -2678,6 +3006,17 @@
         recalcularTotalesNuevaVenta();
       } else if (target.id === 'inputImportarJSON') {
         importarJSON(e);
+      } else if (target.id === 'filtroFechaExacta') {
+        const sel = document.getElementById('filtroFechaRegistrada');
+        if (sel) {
+          sel.value = Array.from(sel.options).some((o) => o.value === target.value) ? target.value : 'TODAS';
+        }
+        renderVentasPorFecha();
+      } else if (target.id === 'filtroFechaRegistrada') {
+        const val = target.value === 'TODAS' ? '' : target.value;
+        const inp = document.getElementById('filtroFechaExacta');
+        if (inp) inp.value = val;
+        renderVentasPorFecha();
       }
     });
 
