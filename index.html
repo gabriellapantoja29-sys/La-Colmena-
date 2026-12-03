@@ -1194,8 +1194,28 @@
     let firebaseAuthInstance = null;
     let firebaseDbInstance = null;
     let unsubscribeFirestoreDoc = null;
+    const PENDIENTE_SYNC_KEY = 'la_colmena_pendiente_sync_v1';
     let usuarioActual = null;
     let guardandoDesdeNube = false;
+    let sincronizandoPendientes = false;
+
+    function marcarPendienteSync(pendiente = true) {
+      try {
+        if (pendiente) {
+          localStorage.setItem(PENDIENTE_SYNC_KEY, '1');
+        } else {
+          localStorage.removeItem(PENDIENTE_SYNC_KEY);
+        }
+      } catch (e) {}
+    }
+
+    function hayPendienteSync() {
+      try {
+        return localStorage.getItem(PENDIENTE_SYNC_KEY) === '1';
+      } catch (e) {
+        return false;
+      }
+    }
 
     // Estado inicial limpio: sin bodegas ni ventas de ejemplo
     function crearEstadoInicialLimpio() {
@@ -1542,14 +1562,56 @@
         if (!dataNube) return;
         const tsNube = Number(dataNube.updatedAt) || 0;
         const tsLocal = Number(estadoApp.updatedAt) || 0;
+        if (hayPendienteSync() && tsLocal >= tsNube) {
+          sincronizarConNube(true);
+          return;
+        }
         if (tsNube > tsLocal) {
           guardandoDesdeNube = true;
           estadoApp = normalizarEstado(dataNube);
+          marcarPendienteSync(false);
           guardarEstadoLocal();
           renderTodo();
           guardandoDesdeNube = false;
         }
       }, () => {});
+
+      if (hayPendienteSync()) {
+        sincronizarConNube(true);
+      }
+    }
+
+    async function sincronizarConNube(notificarSiRecupero = false) {
+      if (sincronizandoPendientes) return false;
+      if (!usuarioActual || usuarioActual.tipo !== 'nube' || !firebaseDbInstance || !window.__laColmenaFb) {
+        return false;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        marcarPendienteSync(true);
+        return false;
+      }
+
+      sincronizandoPendientes = true;
+      try {
+        const { doc, setDoc } = window.__laColmenaFb;
+        const refDoc = doc(firebaseDbInstance, 'la_colmena', 'estado_principal');
+        await setDoc(refDoc, {
+          clientes: estadoApp.clientes,
+          productos: estadoApp.productos,
+          updatedAt: estadoApp.updatedAt
+        }, { merge: true });
+        const teniaPendiente = hayPendienteSync();
+        marcarPendienteSync(false);
+        if (notificarSiRecupero && teniaPendiente) {
+          mostrarToast('Conexión recuperada: tus cambios pendientes se sincronizaron con la nube.', 'exito');
+        }
+        return true;
+      } catch (e) {
+        marcarPendienteSync(true);
+        return false;
+      } finally {
+        sincronizandoPendientes = false;
+      }
     }
 
     async function persistirCambios(mensajeExito = null) {
@@ -1557,16 +1619,9 @@
       renderTodo();
       if (mensajeExito) mostrarToast(mensajeExito, 'exito');
 
-      if (!guardandoDesdeNube && usuarioActual && usuarioActual.tipo === 'nube' && firebaseDbInstance && window.__laColmenaFb) {
-        try {
-          const { doc, setDoc } = window.__laColmenaFb;
-          const refDoc = doc(firebaseDbInstance, 'la_colmena', 'estado_principal');
-          await setDoc(refDoc, {
-            clientes: estadoApp.clientes,
-            productos: estadoApp.productos,
-            updatedAt: estadoApp.updatedAt
-          }, { merge: true });
-        } catch (e) {}
+      if (!guardandoDesdeNube && usuarioActual && usuarioActual.tipo === 'nube') {
+        marcarPendienteSync(true);
+        await sincronizarConNube(false);
       }
     }
 
@@ -1577,6 +1632,11 @@
           localStorage.setItem(SESION_LOCAL_KEY, JSON.stringify(sesion));
         } else {
           localStorage.removeItem(SESION_LOCAL_KEY);
+          localStorage.setItem(ULTIMA_SESION_NUBE_KEY, JSON.stringify({
+            email: sesion.email || '',
+            uid: sesion.uid || '',
+            tipo: 'nube'
+          }));
         }
       } catch (e) {}
 
@@ -1607,6 +1667,7 @@
       }
       try {
         localStorage.removeItem(SESION_LOCAL_KEY);
+        localStorage.removeItem(ULTIMA_SESION_NUBE_KEY);
         if (firebaseAuthInstance) {
           const { signOut } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
           await signOut(firebaseAuthInstance);
@@ -3549,35 +3610,86 @@
       }
     });
 
+    const ULTIMA_SESION_NUBE_KEY = 'la_colmena_ultima_sesion_nube_v1';
+
     async function arrancarAppSegura() {
       aplicarTemaGuardado();
       aplicarLogoGuardado();
       cargarEstadoLocal();
-      await inicializarFirebaseSiHayConfig();
+
+      let sesionGuardada = null;
       try {
-        const sesionLocal = localStorage.getItem(SESION_LOCAL_KEY);
-        if (sesionLocal) {
-          window.abrirAppConUsuario(JSON.parse(sesionLocal), false);
-          return;
+        const rawLocal = localStorage.getItem(SESION_LOCAL_KEY);
+        if (rawLocal) sesionGuardada = JSON.parse(rawLocal);
+        if (!sesionGuardada) {
+          const rawNube = localStorage.getItem(ULTIMA_SESION_NUBE_KEY);
+          if (rawNube) sesionGuardada = JSON.parse(rawNube);
         }
       } catch (e) {}
+
+      if (sesionGuardada && (!sesionGuardada.email || sesionGuardada.tipo === 'local' || (typeof navigator !== 'undefined' && navigator.onLine === false))) {
+        window.abrirAppConUsuario(sesionGuardada, false);
+        await inicializarFirebaseSiHayConfig();
+        return;
+      }
+
+      await inicializarFirebaseSiHayConfig();
+
+      if (sesionGuardada && sesionGuardada.tipo === 'nube' && (!firebaseAuthInstance || !firebaseAuthInstance.currentUser)) {
+        window.abrirAppConUsuario(sesionGuardada, false);
+        return;
+      }
+
       renderTodo();
     }
 
+    window.addEventListener('online', () => {
+      if (usuarioActual && usuarioActual.tipo === 'nube' && hayPendienteSync()) {
+        sincronizarConNube(true);
+      }
+    });
+
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       const swScript = `
-        const CACHE_NAME = 'la-colmena-pwa-v1';
+        const CACHE_NAME = 'la-colmena-pwa-v2';
         self.addEventListener('install', (e) => {
-          self.skipWaiting();
+          e.waitUntil((async () => {
+            try {
+              const cache = await caches.open(CACHE_NAME);
+              await cache.addAll([self.registration.scope]);
+            } catch (err) {}
+            await self.skipWaiting();
+          })());
         });
         self.addEventListener('activate', (e) => {
-          e.waitUntil(self.clients.claim());
+          e.waitUntil((async () => {
+            try {
+              const keys = await caches.keys();
+              await Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)));
+              await self.clients.claim();
+            } catch (err) {}
+          })());
         });
         self.addEventListener('fetch', (event) => {
           if (event.request.method !== 'GET') return;
-          event.respondWith(
-            fetch(event.request).catch(() => caches.match(event.request))
-          );
+          const url = new URL(event.request.url);
+          if (url.origin !== self.location.origin) return;
+          event.respondWith((async () => {
+            const cache = await caches.open(CACHE_NAME);
+            try {
+              const resp = await fetch(event.request);
+              if (resp && resp.ok) {
+                cache.put(event.request, resp.clone());
+              }
+              return resp;
+            } catch (err) {
+              const cached = await cache.match(event.request);
+              if (cached) return cached;
+              const rootCached = await cache.match(self.registration.scope);
+              if (rootCached) return rootCached;
+              throw err;
+            }
+          })());
         });
       `;
       const swBlob = new Blob([swScript], { type: 'application/javascript' });
