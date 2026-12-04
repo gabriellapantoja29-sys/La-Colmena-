@@ -297,12 +297,53 @@
       color: #D7BFB0 !important;
     }
     html.dark-mode #selectorRapidoProductosVenta > div {
-      background-color: #170E0A !important;
-      border-color: #3D271E !important;
+      background-color: #241610 !important;
+      border-color: #4A3025 !important;
     }
     html.dark-mode #resumenCuentaSemanaVenta {
-      background-color: #1A100C !important;
-      border-color: #3D271E !important;
+      background-color: #241610 !important;
+      border-color: #4A3025 !important;
+    }
+    /* Contraste y legibilidad en Modo Oscuro para filas, chips, badges e inputs */
+    html.dark-mode .bg-crema-100\/70,
+    html.dark-mode .bg-crema-100\/80 {
+      background-color: #291912 !important;
+      border-color: #4D3226 !important;
+    }
+    html.dark-mode .bg-terracota-100 {
+      background-color: #4A1F16 !important;
+      border-color: #9E3E26 !important;
+    }
+    html.dark-mode .text-terracota-700,
+    html.dark-mode .text-terracota-600 {
+      color: #FF9B82 !important;
+    }
+    html.dark-mode .bg-salvia-100,
+    html.dark-mode .bg-salvia-100\/70 {
+      background-color: #183A2B !important;
+      border-color: #287D5A !important;
+    }
+    html.dark-mode .text-salvia-700,
+    html.dark-mode .text-salvia-600 {
+      color: #7EE0B5 !important;
+    }
+    html.dark-mode .bg-miel-100 {
+      background-color: #422B12 !important;
+      border-color: #B56E1E !important;
+    }
+    html.dark-mode .text-miel-600 {
+      color: #F6BC6E !important;
+    }
+    html.dark-mode input,
+    html.dark-mode select,
+    html.dark-mode textarea {
+      background-color: #261711 !important;
+      color: #FFFDF9 !important;
+      border-color: #4F3428 !important;
+    }
+    html.dark-mode input::placeholder,
+    html.dark-mode textarea::placeholder {
+      color: #B59989 !important;
     }
   </style>
 
@@ -1468,6 +1509,11 @@
     let clienteModalWAId = null;
     let mapaLeafletInstance = null;
     let capaMarcadoresLeaflet = null;
+    let marcadorUsuarioLeaflet = null;
+    let capaUsuariosLeaflet = null;
+    let capaRutaLeaflet = null;
+    let ubicacionUsuarioActual = null;
+    let bodegaRutaSeleccionadaId = null;
     let modoMarcarEnMapa = true;
 
     let firebaseAppInstance = null;
@@ -3404,6 +3450,8 @@
         linkUbicacion: linkMaps
       };
       registrarBitacoraCliente(estadoApp.clientes[idx], `Marcó ubicación en el mapa (${origenLabel}: ${latNum}, ${lngNum})`);
+      window.__laColmenaPreservarVistaMapa = true;
+      window.__laColmenaInicializoBoundsMapa = true;
       await persistirCambios(`Ubicación guardada para "${estadoApp.clientes[idx].nombre}".`);
     }
 
@@ -3535,6 +3583,35 @@
               { position: 'topright', collapsed: true }
             ).addTo(mapaLeafletInstance);
             capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+            mapaLeafletInstance.on('baselayerchange', () => {
+              if (capaMarcadoresLeaflet) {
+                if (!mapaLeafletInstance.hasLayer(capaMarcadoresLeaflet)) {
+                  capaMarcadoresLeaflet.addTo(mapaLeafletInstance);
+                }
+                if (typeof capaMarcadoresLeaflet.bringToFront === 'function') {
+                  capaMarcadoresLeaflet.bringToFront();
+                }
+              }
+              if (capaUsuariosLeaflet) {
+                if (!mapaLeafletInstance.hasLayer(capaUsuariosLeaflet)) {
+                  capaUsuariosLeaflet.addTo(mapaLeafletInstance);
+                }
+                if (typeof capaUsuariosLeaflet.bringToFront === 'function') {
+                  capaUsuariosLeaflet.bringToFront();
+                }
+              }
+              if (capaRutaLeaflet) {
+                if (!mapaLeafletInstance.hasLayer(capaRutaLeaflet)) {
+                  capaRutaLeaflet.addTo(mapaLeafletInstance);
+                }
+                if (typeof capaRutaLeaflet.bringToFront === 'function') {
+                  capaRutaLeaflet.bringToFront();
+                }
+              }
+              if (mapaLeafletInstance) {
+                mapaLeafletInstance.invalidateSize();
+              }
+            });
 
             mapaLeafletInstance.on('click', (ev) => {
               if (!modoMarcarEnMapa) return;
@@ -3546,29 +3623,6 @@
               asignarCoordenadasABodega(cliIdActual, ev.latlng.lat, ev.latlng.lng, 'toque en mapa');
             });
           }
-
-          capaMarcadoresLeaflet.clearLayers();
-          const bounds = [];
-
-          conCoords.forEach((c) => {
-            const res = calcularResumenCliente(c);
-            const marker = L.marker([c.lat, c.lng]).addTo(capaMarcadoresLeaflet);
-            marker.bindPopup(`
-              <strong>${escaparHTML(c.nombre)}</strong><br/>
-              Zona: ${escaparHTML(c.zona || 'General')}<br/>
-              Saldo: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong>
-            `);
-            bounds.push([c.lat, c.lng]);
-          });
-
-          setTimeout(() => {
-            if (mapaLeafletInstance) {
-              mapaLeafletInstance.invalidateSize();
-              if (bounds.length > 0) {
-                mapaLeafletInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
-              }
-            }
-          }, 120);
         }
       }
 
@@ -4184,6 +4238,7 @@
       if (target.id === 'filtroZonaClientes' || target.id === 'filtroEstadoClientes') {
         renderListaClientes();
       } else if (target.id === 'filtroZonaMapa') {
+        window.__laColmenaInicializoBoundsMapa = false;
         renderMapaYListaGPS();
       } else if (target.id === 'selectVentaCliente') {
         actualizarBannerClienteVenta();
@@ -4274,11 +4329,6 @@
     // =====================================================================
     // REGISTRO DE SERVICE WORKER (./sw.js) + UBICACIÓN DE USUARIO + RUTAS
     // =====================================================================
-    let marcadorUsuarioLeaflet = null;
-    let capaUsuariosLeaflet = null;
-    let capaRutaLeaflet = null;
-    let ubicacionUsuarioActual = null;
-    let bodegaRutaSeleccionadaId = null;
 
     function registrarUbicacionUsuarioActual(lat, lng, persistir = true) {
       const latNum = Number(Number(lat).toFixed(6));
@@ -4517,8 +4567,15 @@
       _renderMapaOriginal();
 
       if (typeof L !== 'undefined' && mapaLeafletInstance) {
+        if (!capaMarcadoresLeaflet) {
+          capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+        } else if (!mapaLeafletInstance.hasLayer(capaMarcadoresLeaflet)) {
+          capaMarcadoresLeaflet.addTo(mapaLeafletInstance);
+        }
         if (!capaRutaLeaflet) {
           capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+        } else if (!mapaLeafletInstance.hasLayer(capaRutaLeaflet)) {
+          capaRutaLeaflet.addTo(mapaLeafletInstance);
         }
         dibujarMarcadorUsuarioEnMapa();
 
@@ -4555,16 +4612,30 @@
               bounds.push([c.lat, c.lng]);
             });
 
+          if (typeof capaMarcadoresLeaflet.bringToFront === 'function') {
+            capaMarcadoresLeaflet.bringToFront();
+          }
+          if (capaUsuariosLeaflet && typeof capaUsuariosLeaflet.bringToFront === 'function') {
+            capaUsuariosLeaflet.bringToFront();
+          }
+          if (capaRutaLeaflet && typeof capaRutaLeaflet.bringToFront === 'function') {
+            capaRutaLeaflet.bringToFront();
+          }
+
           setTimeout(() => {
             if (mapaLeafletInstance) {
               mapaLeafletInstance.invalidateSize();
-              if (bounds.length > 0 && !bodegaRutaSeleccionadaId) {
+              const debeEncuadrarTodo = !window.__laColmenaPreservarVistaMapa && !window.__laColmenaInicializoBoundsMapa;
+              if (bounds.length > 0 && debeEncuadrarTodo && !bodegaRutaSeleccionadaId) {
+                window.__laColmenaInicializoBoundsMapa = true;
                 mapaLeafletInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
               }
+              window.__laColmenaPreservarVistaMapa = false;
             }
           }, 140);
         }
       }
+
 
       const listaEl = document.getElementById('listaPuntosGPS');
       const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
