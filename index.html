@@ -242,14 +242,14 @@
     input, select, textarea { font-family: inherit; }
 
     #mapaGeneralLeaflet {
-      height: 340px;
+      height: 460px;
       width: 100%;
       z-index: 10;
       background-color: #EAE4D9;
     }
     @media (min-width: 768px) {
       #mapaGeneralLeaflet {
-        height: 420px;
+        height: 580px;
       }
     }
     .leaflet-container .leaflet-tile-pane img.leaflet-tile {
@@ -291,6 +291,14 @@
     html.dark-mode .text-tierra-700,
     html.dark-mode .text-tierra-600 {
       color: #D7BFB0 !important;
+    }
+    html.dark-mode #selectorRapidoProductosVenta > div {
+      background-color: #170E0A !important;
+      border-color: #3D271E !important;
+    }
+    html.dark-mode #resumenCuentaSemanaVenta {
+      background-color: #1A100C !important;
+      border-color: #3D271E !important;
     }
   </style>
 
@@ -1450,6 +1458,7 @@
       return {
         clientes: [],
         productos: [],
+        ubicacionesUsuarios: {},
         updatedAt: Date.now()
       };
     }
@@ -1487,24 +1496,29 @@
       const texto = decodeURIComponent(link.trim());
 
       const patrones = [
-        /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
-        /[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
-        /[?&]query=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
-        /[?&]ll=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
-        /[?&]center=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
-        /[?&]mlat=(-?\d+(?:\.\d+)?)&mlon=(-?\d+(?:\.\d+)?)/,
-        /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
-        /!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/,
-        /\b(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})\b/,
-        /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/
+        /@(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/,
+        /[?&]q=(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/,
+        /[?&]query=(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/,
+        /[?&]daddr=(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/,
+        /[?&]saddr=(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/,
+        /[?&]ll=(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/,
+        /[?&]center=(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/,
+        /[?&]mlat=(-?\d+(?:[.,]\d+)?)&mlon=(-?\d+(?:[.,]\d+)?)/,
+        /geo:(-?\d+(?:[.,]\d+)?),(-?\d+(?:[.,]\d+)?)/i,
+        /!3d(-?\d+(?:[.,]\d+)?)!4d(-?\d+(?:[.,]\d+)?)/,
+        /!2d(-?\d+(?:[.,]\d+)?)!3d(-?\d+(?:[.,]\d+)?)/,
+        /\b(-?\d{1,2}[.,]\d{2,})[,;\s]+(-?\d{1,3}[.,]\d{2,})\b/,
+        /^\s*(-?\d+(?:[.,]\d+)?)\s*[,;\s]+\s*(-?\d+(?:[.,]\d+)?)\s*$/
       ];
 
       for (let i = 0; i < patrones.length; i++) {
         const match = texto.match(patrones[i]);
         if (match) {
           const esLngLat = patrones[i].source.includes('!2d');
-          const lat = parseFloat(esLngLat ? match[2] : match[1]);
-          const lng = parseFloat(esLngLat ? match[1] : match[2]);
+          const rawLat = String(esLngLat ? match[2] : match[1]).replace(',', '.');
+          const rawLng = String(esLngLat ? match[1] : match[2]).replace(',', '.');
+          const lat = parseFloat(rawLat);
+          const lng = parseFloat(rawLng);
           if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
             return { lat, lng };
           }
@@ -1631,6 +1645,23 @@
         nombre: String(p.nombre || 'Producto'),
         precio: Math.max(0, Number(p.precio) || 0)
       }));
+
+      const ubRaw = raw.ubicacionesUsuarios && typeof raw.ubicacionesUsuarios === 'object' ? raw.ubicacionesUsuarios : {};
+      const ubNorm = {};
+      Object.entries(ubRaw).forEach(([clave, info]) => {
+        if (!info || typeof info !== 'object') return;
+        const latU = parseFloat(info.lat);
+        const lngU = parseFloat(info.lng);
+        if (Number.isFinite(latU) && Number.isFinite(lngU)) {
+          ubNorm[String(clave)] = {
+            usuario: String(info.usuario || clave || 'Usuario'),
+            lat: latU,
+            lng: lngU,
+            actualizadoEn: String(info.actualizadoEn || obtenerFechaHoraActual())
+          };
+        }
+      });
+      limpio.ubicacionesUsuarios = ubNorm;
 
       limpio.updatedAt = Number(raw.updatedAt) || Date.now();
       return limpio;
@@ -1839,6 +1870,7 @@
         await setDoc(refDoc, {
           clientes: estadoApp.clientes,
           productos: estadoApp.productos,
+          ubicacionesUsuarios: estadoApp.ubicacionesUsuarios || {},
           updatedAt: estadoApp.updatedAt
         }, { merge: true });
         const teniaPendiente = hayPendienteSync();
@@ -3896,6 +3928,16 @@
         renderVentasPorFecha();
       } else if (vistaActual === 'mapa') {
         renderMapaYListaGPS();
+        if (!ubicacionUsuarioActual && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              registrarUbicacionUsuarioActual(pos.coords.latitude, pos.coords.longitude, false);
+              dibujarMarcadorUsuarioEnMapa();
+            },
+            () => {},
+            { enableHighAccuracy: false, timeout: 7000 }
+          );
+        }
       } else if (vistaActual === 'productos') {
         renderProductos();
       } else if (vistaActual === 'historial') {
@@ -4160,9 +4202,30 @@
     // REGISTRO DE SERVICE WORKER (./sw.js) + UBICACIÓN DE USUARIO + RUTAS
     // =====================================================================
     let marcadorUsuarioLeaflet = null;
+    let capaUsuariosLeaflet = null;
     let capaRutaLeaflet = null;
     let ubicacionUsuarioActual = null;
     let bodegaRutaSeleccionadaId = null;
+
+    function registrarUbicacionUsuarioActual(lat, lng, persistir = true) {
+      const latNum = Number(Number(lat).toFixed(6));
+      const lngNum = Number(Number(lng).toFixed(6));
+      const actor = usuarioActual?.email || 'Modo Local';
+      const clave = (actor || 'local').toLowerCase();
+      ubicacionUsuarioActual = {
+        lat: latNum,
+        lng: lngNum,
+        actualizadoEn: obtenerFechaHoraActual(),
+        usuario: actor
+      };
+      if (!estadoApp.ubicacionesUsuarios || typeof estadoApp.ubicacionesUsuarios !== 'object') {
+        estadoApp.ubicacionesUsuarios = {};
+      }
+      estadoApp.ubicacionesUsuarios[clave] = { ...ubicacionUsuarioActual };
+      if (persistir) {
+        persistirCambios(null);
+      }
+    }
 
     (function registrarServiceWorkerExterno() {
       try {
@@ -4255,12 +4318,7 @@
         mostrarToast('Buscando tu ubicación GPS para trazar la ruta...', 'info');
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            ubicacionUsuarioActual = {
-              lat: Number(pos.coords.latitude.toFixed(6)),
-              lng: Number(pos.coords.longitude.toFixed(6)),
-              actualizadoEn: obtenerFechaHoraActual(),
-              usuario: usuarioActual?.email || 'Tú'
-            };
+            registrarUbicacionUsuarioActual(pos.coords.latitude, pos.coords.longitude, true);
             dibujarMarcadorUsuarioEnMapa();
             trazarRutaEnApp(cli.id);
           },
@@ -4326,22 +4384,33 @@
     }
 
     function dibujarMarcadorUsuarioEnMapa() {
-      if (typeof L === 'undefined' || !mapaLeafletInstance || !ubicacionUsuarioActual) return;
-      if (marcadorUsuarioLeaflet) {
-        mapaLeafletInstance.removeLayer(marcadorUsuarioLeaflet);
+      if (typeof L === 'undefined' || !mapaLeafletInstance) return;
+      if (!capaUsuariosLeaflet) {
+        capaUsuariosLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
       }
-      marcadorUsuarioLeaflet = L.circleMarker([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], {
-        radius: 9,
-        fillColor: '#BE4D31',
-        color: '#FFFDF9',
-        weight: 3,
-        opacity: 1,
-        fillOpacity: 0.95
-      }).addTo(mapaLeafletInstance);
+      capaUsuariosLeaflet.clearLayers();
 
-      marcadorUsuarioLeaflet.bindPopup(
-        `<strong>Tu ubicación actual</strong><br/>${escaparHTML(ubicacionUsuarioActual.usuario || 'Usuario')} · ${escaparHTML(ubicacionUsuarioActual.actualizadoEn || '')}`
-      );
+      const listaUsuarios = Object.values(estadoApp.ubicacionesUsuarios || {});
+      if (ubicacionUsuarioActual && Number.isFinite(ubicacionUsuarioActual.lat) && Number.isFinite(ubicacionUsuarioActual.lng)) {
+        const yaEsta = listaUsuarios.some((u) => (u.usuario || '').toLowerCase() === (ubicacionUsuarioActual.usuario || '').toLowerCase());
+        if (!yaEsta) listaUsuarios.push(ubicacionUsuarioActual);
+      }
+
+      listaUsuarios.forEach((u) => {
+        if (!Number.isFinite(u.lat) || !Number.isFinite(u.lng)) return;
+        const esActual = ubicacionUsuarioActual && (u.usuario || '').toLowerCase() === (ubicacionUsuarioActual.usuario || '').toLowerCase();
+        const pin = L.circleMarker([u.lat, u.lng], {
+          radius: esActual ? 10 : 8,
+          fillColor: esActual ? '#BE4D31' : '#B56E1E',
+          color: '#FFFDF9',
+          weight: 3,
+          opacity: 1,
+          fillOpacity: 0.95
+        }).addTo(capaUsuariosLeaflet);
+        pin.bindPopup(
+          `<strong>${esActual ? 'Tu ubicación actual' : 'Usuario en ruta'}</strong><br/>${escaparHTML(u.usuario || 'Usuario')} · ${escaparHTML(u.actualizadoEn || '')}`
+        );
+      });
     }
 
     function centrarEnMiUbicacion(trazarSiHayBodega = false) {
@@ -4352,12 +4421,7 @@
       mostrarToast('Obteniendo tu ubicación...', 'info');
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          ubicacionUsuarioActual = {
-            lat: Number(pos.coords.latitude.toFixed(6)),
-            lng: Number(pos.coords.longitude.toFixed(6)),
-            actualizadoEn: obtenerFechaHoraActual(),
-            usuario: usuarioActual?.email || 'Modo Local'
-          };
+          registrarUbicacionUsuarioActual(pos.coords.latitude, pos.coords.longitude, true);
           dibujarMarcadorUsuarioEnMapa();
           if (mapaLeafletInstance) {
             mapaLeafletInstance.setView([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], 15);
@@ -4389,7 +4453,12 @@
           capaMarcadoresLeaflet.clearLayers();
           const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
           const bounds = [];
-          if (ubicacionUsuarioActual) {
+          Object.values(estadoApp.ubicacionesUsuarios || {}).forEach((u) => {
+            if (Number.isFinite(u.lat) && Number.isFinite(u.lng)) {
+              bounds.push([u.lat, u.lng]);
+            }
+          });
+          if (ubicacionUsuarioActual && Number.isFinite(ubicacionUsuarioActual.lat) && Number.isFinite(ubicacionUsuarioActual.lng)) {
             bounds.push([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng]);
           }
           estadoApp.clientes
