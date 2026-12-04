@@ -1443,8 +1443,6 @@
   </div>
 
   <!-- =====================================================================
-
-  <!-- =====================================================================
        MODAL COBRO MÚLTIPLE / EN LOTE POR WHATSAPP (DEUDORES)
        ===================================================================== -->
   <div id="modalCobroLote" class="fixed inset-0 z-50 hidden bg-tierra-950/60 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
@@ -1578,6 +1576,7 @@
     </div>
   </div>
 
+  <!-- =====================================================================
        MODAL CONFIRMACIÓN REINICIO LIMPIO (SIN DATOS DE EJEMPLO)
        ===================================================================== -->
   <div id="modalReinicio" class="fixed inset-0 z-50 hidden bg-tierra-950/60 backdrop-blur-[1px] flex items-center justify-center p-4">
@@ -4010,6 +4009,7 @@
       } catch (e) {
         mostrarToast('Selecciona y copia el texto del cuadro.', 'info');
       }
+    }
 
     let clientesSeleccionadosLote = new Set();
     let tandaCobroLoteIds = [];
@@ -4636,11 +4636,11 @@
         recalcularTotalesNuevaVenta();
       } else if (target.id === 'textoMensajeWhatsApp') {
         actualizarEnlaceWhatsAppDesdeTextarea();
-      }
       } else if (target.id === 'textoMensajeLoteActual') {
         const actualId = tandaCobroLoteIds[tandaCobroLoteIndice];
         if (actualId) mensajesEditadosLote[actualId] = target.value;
         actualizarEnlaceWhatsAppLoteActual();
+      }
     });
 
     document.addEventListener('change', (e) => {
