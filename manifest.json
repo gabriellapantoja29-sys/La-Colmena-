@@ -1,0 +1,11 @@
+{
+  "name": "La Colmena",
+  "short_name": "La Colmena",
+  "description": "Ventas en ruta, bodegas, GPS, cobros y Pago Móvil.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#1c1410",
+  "theme_color": "#1c1410",
+  "icons": []
+}
