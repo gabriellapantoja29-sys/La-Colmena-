@@ -242,14 +242,18 @@
     input, select, textarea { font-family: inherit; }
 
     #mapaGeneralLeaflet {
-      height: 460px;
+      height: 70vh;
+      min-height: 540px;
+      max-height: 780px;
       width: 100%;
       z-index: 10;
-      background-color: #EAE4D9;
+      background-color: #1A2230;
     }
     @media (min-width: 768px) {
       #mapaGeneralLeaflet {
-        height: 580px;
+        height: 74vh;
+        min-height: 640px;
+        max-height: 860px;
       }
     }
     .leaflet-container .leaflet-tile-pane img.leaflet-tile {
@@ -1111,7 +1115,7 @@
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
             <div class="sm:col-span-5">
               <label for="selectBodegaMarcarMapa" class="block text-xs font-bold text-tierra-800 mb-1">
-                Bodega en el mapa
+                Bodega a marcar en la calle
               </label>
               <select
                 id="selectBodegaMarcarMapa"
@@ -1132,17 +1136,24 @@
               </button>
               <button
                 type="button"
+                data-action="marcar-centro-mira"
+                class="py-2.5 px-3.5 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold shadow-2xs transition cursor-pointer"
+              >
+                Fijar en centro (+)
+              </button>
+              <button
+                type="button"
                 data-action="marcar-bodega-gps"
                 class="py-2.5 px-3.5 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer"
               >
-                Marcar con mi GPS
+                Mi GPS
               </button>
               <button
                 type="button"
                 data-action="centrar-mi-ubicacion"
                 class="py-2.5 px-3.5 rounded-2xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold transition cursor-pointer"
               >
-                Mi ubicación
+                Ubicarme
               </button>
               <button
                 type="button"
@@ -1154,13 +1165,44 @@
             </div>
           </div>
 
+          <!-- Buscador rápido de calle / sector / avenida -->
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input
+              type="search"
+              id="buscarCalleMapa"
+              placeholder="Buscar calle, avenida o sector (ej. Calle Dr. Morales, Villa de Cura, Bella Vista)..."
+              class="flex-1 rounded-2xl border border-tierra-200 bg-white px-3.5 py-2 text-xs sm:text-sm text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+            />
+            <button
+              type="button"
+              data-action="buscar-calle-mapa"
+              class="px-4 py-2 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold transition cursor-pointer shrink-0"
+            >
+              Buscar calle
+            </button>
+          </div>
+
           <div id="ayudaMarcadoMapa" class="rounded-2xl bg-crema-100 border border-tierra-200 px-3.5 py-2 text-[11px] font-semibold text-tierra-700">
-            Modo marcar activo: toca cualquier punto del mapa para guardar ahí la ubicación de la bodega seleccionada.
+            Modo marcar activo: haz zoom en la calle exacta y toca sobre el punto o usa "Fijar en centro (+)".
           </div>
         </div>
 
-        <div class="bg-crema-50 rounded-3xl p-3 sm:p-4 border border-tierra-200 shadow-md space-y-3">
-          <div id="mapaGeneralLeaflet" class="rounded-2xl overflow-hidden border border-tierra-200"></div>
+        <div class="bg-crema-50 rounded-3xl p-2.5 sm:p-4 border border-tierra-200 shadow-md space-y-3">
+          <div class="relative rounded-2xl overflow-hidden border border-tierra-200">
+            <div id="mapaGeneralLeaflet"></div>
+            <!-- Mira central (+) para ubicar con precisión calle y esquina -->
+            <div
+              id="miraCentralMapa"
+              class="pointer-events-none flex items-center justify-center"
+              style="position:absolute;inset:0;z-index:15;"
+            >
+              <div class="relative w-10 h-10 flex items-center justify-center">
+                <span style="position:absolute;width:2px;height:26px;background:rgba(255,255,255,0.92);box-shadow:0 0 4px rgba(0,0,0,0.8);"></span>
+                <span style="position:absolute;width:26px;height:2px;background:rgba(255,255,255,0.92);box-shadow:0 0 4px rgba(0,0,0,0.8);"></span>
+                <span style="width:10px;height:10px;border-radius:9999px;border:2px solid #BE4D31;background:rgba(255,253,249,0.9);box-shadow:0 0 6px rgba(0,0,0,0.75);"></span>
+              </div>
+            </div>
+          </div>
           
           <div id="panelRutaBodega" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 p-3 space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -3436,6 +3478,12 @@
             mapaLeafletInstance = L.map('mapaGeneralLeaflet', {
               detectRetina: true
             }).setView([10.2469, -67.5958], 13);
+            const capaOscuraCalles = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+              attribution: '&copy; OpenStreetMap &copy; CARTO',
+              subdomains: 'abcd',
+              maxZoom: 20
+            });
+
             const capaOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
               attribution: '&copy; OpenStreetMap contributors',
               maxZoom: 19
@@ -3446,17 +3494,19 @@
               maxZoom: 19
             });
 
-            const capaEsriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-              attribution: 'Tiles &copy; Esri',
-              maxZoom: 19
+            const capaClaroCalles = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+              attribution: '&copy; OpenStreetMap &copy; CARTO',
+              subdomains: 'abcd',
+              maxZoom: 20
             });
 
-            capaOSM.addTo(mapaLeafletInstance);
+            capaOscuraCalles.addTo(mapaLeafletInstance);
             L.control.layers(
               {
+                'Estilo Nocturno (Calles)': capaOscuraCalles,
+                'Calles Claras (Voyager)': capaClaroCalles,
                 'Calles OSM': capaOSM,
-                'Calles Esri': capaEsriCalles,
-                'Topo Esri': capaEsriTopo
+                'Calles Esri': capaEsriCalles
               },
               {},
               { position: 'topright', collapsed: true }
@@ -4558,9 +4608,45 @@
         limpiarRutaEnMapa();
       } else if (action === 'centrar-mi-ubicacion') {
         centrarEnMiUbicacion(false);
+      } else if (action === 'marcar-centro-mira') {
+        const cliIdMira = document.getElementById('selectBodegaMarcarMapa')?.value || '';
+        if (!cliIdMira) {
+          mostrarToast('Selecciona o crea una bodega primero.', 'error');
+        } else if (mapaLeafletInstance) {
+          const centro = mapaLeafletInstance.getCenter();
+          asignarCoordenadasABodega(cliIdMira, centro.lat, centro.lng, 'mira central');
+        }
+      } else if (action === 'buscar-calle-mapa') {
+        const inpCalle = document.getElementById('buscarCalleMapa');
+        const consulta = (inpCalle?.value || '').trim();
+        if (!consulta) {
+          mostrarToast('Escribe el nombre de una calle, avenida o sector para buscar.', 'error');
+          return;
+        }
+        geocodificarDireccionSiEsPosible(consulta, '').then((coords) => {
+          if (coords && mapaLeafletInstance) {
+            mapaLeafletInstance.setView([coords.lat, coords.lng], 17);
+            mostrarToast(`Ubicado en "${consulta}". Acomoda la mira (+) sobre la calle exacta y toca para marcar.`, 'exito');
+          } else {
+            mostrarToast('No se encontró esa calle con precisión. Acércate manualmente con el zoom en el mapa.', 'info');
+          }
+        });
       }
     });
 
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && e.target && e.target.id === 'buscarCalleMapa') {
+        e.preventDefault();
+        const consulta = (e.target.value || '').trim();
+        if (!consulta) return;
+        geocodificarDireccionSiEsPosible(consulta, '').then((coords) => {
+          if (coords && mapaLeafletInstance) {
+            mapaLeafletInstance.setView([coords.lat, coords.lng], 17);
+            mostrarToast(`Ubicado en "${consulta}".`, 'exito');
+          }
+        });
+      }
+    });
   </script>
 </body>
 </html>
