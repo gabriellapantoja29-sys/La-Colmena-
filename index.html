@@ -22,7 +22,6 @@
   ></script>
 
   <script>
-    // Configuración de colores cálidos y tipografía para La Colmena
     if (typeof tailwind !== 'undefined') {
       tailwind.config = {
         theme: {
@@ -242,14 +241,14 @@
     input, select, textarea { font-family: inherit; }
 
     #mapaGeneralLeaflet {
-      height: 340px;
+      height: 350px;
       width: 100%;
       z-index: 10;
       background-color: #EAE4D9;
     }
     @media (min-width: 768px) {
       #mapaGeneralLeaflet {
-        height: 420px;
+        height: 430px;
       }
     }
     .leaflet-container .leaflet-tile-pane img.leaflet-tile {
@@ -258,6 +257,24 @@
     }
     html.dark-mode .leaflet-container .leaflet-tile-pane img.leaflet-tile {
       filter: brightness(0.86) contrast(1.12) saturate(0.95);
+    }
+
+    .pin-bodega-label {
+      background: #2E1A12;
+      color: #FFFDF9;
+      border: 2px solid #FFFDF9;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+      white-space: nowrap;
+    }
+    .pin-bodega-deuda {
+      background: #BE4D31;
+    }
+    .pin-bodega-aldia {
+      background: #287D5A;
     }
 
     html.dark-mode body {
@@ -319,12 +336,10 @@
   <div id="pantallaAcceso" class="min-h-screen flex flex-col justify-center items-center px-3 sm:px-5 py-6 bg-crema-100">
     <div class="max-w-lg w-full space-y-4">
 
-      <!-- Tarjeta Principal de Acceso -->
       <div class="bg-crema-50 rounded-3xl p-5 sm:p-7 border border-tierra-200 shadow-lg space-y-5">
         <div class="flex items-center gap-3.5">
           <div id="logoBoxLogin" class="w-14 h-14 rounded-2xl bg-tierra-900 text-crema-50 flex items-center justify-center shadow-sm shrink-0 overflow-hidden">
             <img id="logoImgLogin" src="" alt="Logo La Colmena" class="hidden w-full h-full object-cover" />
-            <!-- Ícono SVG de La Colmena -->
             <svg id="logoSvgLogin" class="w-8 h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
               <path d="M12 12l8-4.5" />
@@ -345,12 +360,10 @@
           </div>
         </div>
 
-        <!-- Estado de Conexión Actual -->
         <div id="estadoConexionLogin" class="rounded-2xl px-3.5 py-2.5 text-xs font-semibold bg-miel-100 text-miel-600 border border-miel-600/25">
           <span id="textoEstadoConexionLogin">Modo Local listo para usar sin nube (puedes activar Firebase abajo cuando quieras).</span>
         </div>
 
-        <!-- Acceso Rápido en Modo Local (sin nube) -->
         <button
           type="button"
           id="btnEntrarModoLocal"
@@ -371,7 +384,6 @@
           <div class="flex-grow border-t border-crema-200"></div>
         </div>
 
-        <!-- Formulario Correo y Contraseña -->
         <form id="formAuth" data-action="submit-auth" class="space-y-3.5">
           <div>
             <label for="inputAuthEmail" class="block text-xs font-bold text-tierra-800 mb-1">
@@ -422,7 +434,6 @@
         </div>
       </div>
 
-      <!-- Panel Desplegable de Configuración Firebase -->
       <div class="bg-crema-50 rounded-3xl border border-tierra-200 shadow-2xs overflow-hidden">
         <button
           type="button"
@@ -537,7 +548,6 @@
           </div>
         </div>
 
-        <!-- Acciones rápidas: Tema Claro/Oscuro, Cambiar Logo, Exportar JSON, Importar JSON, Reiniciar limpio, Salir -->
         <div class="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
@@ -749,7 +759,6 @@
           </button>
         </div>
 
-        <!-- Formulario Desplegable Crear / Editar Bodega -->
         <div id="contenedorFormCliente" class="hidden bg-crema-50 rounded-3xl p-4 sm:p-6 border border-tierra-200 shadow-md">
           <div class="flex items-center justify-between mb-4">
             <h3 id="tituloFormCliente" class="text-base font-extrabold text-tierra-900">
@@ -852,7 +861,7 @@
                   class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-terracota-500"
                 />
                 <p class="text-[11px] text-tierra-600 mt-1">
-                  Si usas "Usar mi ubicación GPS actual", se rellenará automáticamente el enlace con tu ubicación.
+                  Si usas "Usar mi ubicación GPS actual" o pegas un link con coordenadas, la bodega quedará ubicada de inmediato en el mapa.
                 </p>
               </div>
             </div>
@@ -875,7 +884,6 @@
           </form>
         </div>
 
-        <!-- Buscador y Filtros de Clientes -->
         <div class="bg-crema-50 rounded-3xl p-3.5 sm:p-4 border border-tierra-200 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <input
             type="search"
@@ -899,7 +907,6 @@
           </select>
         </div>
 
-        <!-- Listado Acordeón de Bodegas -->
         <div id="listaClientesAcordeon" class="space-y-3"></div>
       </section>
 
@@ -945,7 +952,6 @@
 
           <div id="bannerClienteVenta" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 px-4 py-2.5 text-xs text-tierra-800"></div>
 
-          <!-- Filas de Productos -->
           <div class="space-y-2.5">
             <div class="flex items-center justify-between">
               <span class="text-xs font-extrabold uppercase tracking-wide text-tierra-800">
@@ -975,7 +981,6 @@
             />
           </div>
 
-          <!-- Total Calculado -->
           <div class="rounded-2xl bg-crema-100 border border-tierra-200 p-4 flex items-center justify-between">
             <div>
               <div class="text-xs font-bold text-tierra-600">Total de esta venta</div>
@@ -994,7 +999,7 @@
       </section>
 
       <!-- ===================================================================
-           VISTA: VENTAS POR FECHA (CLIENTES VISITADOS Y PRODUCTOS VENDIDOS)
+           VISTA: VENTAS POR FECHA
            =================================================================== -->
       <section id="vista-ventas-fecha" class="vista-seccion hidden space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1008,7 +1013,6 @@
           </div>
         </div>
 
-        <!-- Selector de fecha y acceso rápido -->
         <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-end">
             <div>
@@ -1052,7 +1056,6 @@
             </div>
           </div>
 
-          <!-- Resumen rápido del filtro seleccionado -->
           <div class="grid grid-cols-3 gap-2 pt-1 text-center">
             <div class="rounded-2xl bg-crema-100 p-2.5 border border-tierra-200">
               <div class="text-[10px] font-bold uppercase text-tierra-600">Total del Día</div>
@@ -1069,12 +1072,11 @@
           </div>
         </div>
 
-        <!-- Listado agrupado por día y cliente -->
         <div id="contenedorVentasPorFecha" class="space-y-4"></div>
       </section>
 
       <!-- ===================================================================
-           VISTA 3: MAPA DE RUTA (MARCAR BODEGAS EN EL MAPA + LINKS + GPS)
+           VISTA 3: MAPA DE RUTA (TU UBICACIÓN + TODAS LAS BODEGAS + RUTA)
            =================================================================== -->
       <section id="vista-mapa" class="vista-seccion hidden space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -1083,7 +1085,7 @@
               Mapa de Ruta y Ubicaciones
             </h2>
             <p class="text-xs text-tierra-600">
-              Elige una bodega y toca directamente sobre el mapa (o usa tu GPS) para marcar su ubicación.
+              Ve tu ubicación y todas las bodegas ubicadas a la vez. Toca cualquier bodega para ver distancia y cómo llegar.
             </p>
           </div>
           <select
@@ -1143,18 +1145,20 @@
           </div>
 
           <div id="ayudaMarcadoMapa" class="rounded-2xl bg-crema-100 border border-tierra-200 px-3.5 py-2 text-[11px] font-semibold text-tierra-700">
-            Modo marcar activo: toca cualquier punto del mapa para guardar ahí la ubicación de la bodega seleccionada.
+            Modo marcar activo: toca en el mapa donde queda la bodega seleccionada para guardar su ubicación. Toca un marcador existente para ver distancia y cómo llegar.
           </div>
         </div>
 
         <div class="bg-crema-50 rounded-3xl p-3 sm:p-4 border border-tierra-200 shadow-md space-y-3">
           <div id="mapaGeneralLeaflet" class="rounded-2xl overflow-hidden border border-tierra-200"></div>
-          
-          <div id="panelRutaBodega" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 p-3 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div id="tituloRutaActiva" class="text-xs font-extrabold text-tierra-900 truncate">Ruta a bodega</div>
-                <div id="detalleRutaActiva" class="text-[11px] text-tierra-700">Calculando distancia...</div>
+
+          <!-- Panel de Distancia y Cómo Llegar al pinchar una bodega -->
+          <div id="panelRutaBodega" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 p-3.5 space-y-2.5">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0 space-y-0.5">
+                <div id="tituloRutaActiva" class="text-xs sm:text-sm font-extrabold text-tierra-900 truncate">Bodega seleccionada</div>
+                <div id="detalleRutaActiva" class="text-xs font-semibold text-tierra-700">Calculando distancia...</div>
+                <div id="subdetalleRutaActiva" class="text-[11px] text-tierra-600"></div>
               </div>
               <button
                 type="button"
@@ -1169,24 +1173,24 @@
                 type="button"
                 id="btnRutaEnAppPanel"
                 data-action="trazar-ruta-app"
-                class="flex-1 py-2 px-3 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold cursor-pointer"
+                class="flex-1 py-2.5 px-3 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold cursor-pointer"
               >
-                Ruta en la app
+                Trazar ruta aquí
               </button>
               <a
                 id="btnRutaGoogleMapsPanel"
                 href="#"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="flex-1 py-2 px-3 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold text-center"
+                class="flex-1 py-2.5 px-3 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold text-center"
               >
-                Abrir Google Maps
+                Cómo llegar (Google Maps)
               </a>
             </div>
           </div>
 
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-tierra-600 px-1">
-            <span>Los marcadores muestran nombre, zona y saldo pendiente de cada bodega con ubicación.</span>
+            <span>🔴 Tú · 🟢 Bodega al día · 🟠 Bodega con deuda pendiente. Toca cualquier pin para ver distancia y ruta.</span>
             <span id="contadorGPSMapa" class="font-bold text-tierra-800">0 bodegas con ubicación</span>
           </div>
         </div>
@@ -1265,7 +1269,7 @@
       </section>
 
       <!-- ===================================================================
-           VISTA 5: HISTORIAL DE MODIFICACIONES (QUIÉN HIZO Y QUÉ HIZO)
+           VISTA 5: HISTORIAL DE MODIFICACIONES
            =================================================================== -->
       <section id="vista-historial" class="vista-seccion hidden space-y-4">
         <div>
@@ -1339,7 +1343,7 @@
   </div>
 
   <!-- =====================================================================
-       MODAL CONFIRMACIÓN REINICIO LIMPIO (SIN DATOS DE EJEMPLO)
+       MODAL CONFIRMACIÓN REINICIO LIMPIO
        ===================================================================== -->
   <div id="modalReinicio" class="fixed inset-0 z-50 hidden bg-tierra-950/60 backdrop-blur-[1px] flex items-center justify-center p-4">
     <div class="bg-crema-50 rounded-3xl max-w-sm w-full p-5 sm:p-6 border border-tierra-200 shadow-xl space-y-4">
@@ -1389,7 +1393,7 @@
   </script>
 
   <!-- =====================================================================
-       LÓGICA PRINCIPAL DE LA COLMENA (LOCALSTORAGE + FIREBASE OPCIONAL)
+       LÓGICA PRINCIPAL DE LA COLMENA (LOCALSTORAGE + FIREBASE + MAPA/RUTA)
        ===================================================================== -->
   <script type="module">
     const STORAGE_KEY = 'la_colmena_estado_v1';
@@ -1405,6 +1409,11 @@
     let clienteModalWAId = null;
     let mapaLeafletInstance = null;
     let capaMarcadoresLeaflet = null;
+    let capaRutaLeaflet = null;
+    let marcadorUsuarioLeaflet = null;
+    let ubicacionUsuarioActual = null;
+    let watchIdUsuario = null;
+    let bodegaRutaSeleccionadaId = null;
     let modoMarcarEnMapa = true;
 
     let firebaseAppInstance = null;
@@ -1482,7 +1491,7 @@
         /[?&]mlat=(-?\d+(?:\.\d+)?)&mlon=(-?\d+(?:\.\d+)?)/,
         /!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/,
         /!2d(-?\d+(?:\.\d+)?)!3d(-?\d+(?:\.\d+)?)/,
-        /\b(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})\b/,
+        /(-?\d{1,2}\.\d{3,}),\s*(-?\d{1,3}\.\d{3,})/,
         /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/
       ];
 
@@ -1528,6 +1537,43 @@
         return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cliente.lat + ',' + cliente.lng)}`;
       }
       return '';
+    }
+
+    function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = (v) => (v * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function formatearDistanciaTexto(km) {
+      if (!Number.isFinite(km)) return 'Distancia no disponible';
+      if (km < 1) {
+        return `${Math.round(km * 1000)} m`;
+      }
+      return `${km.toFixed(2)} km`;
+    }
+
+    function obtenerUrlComoLlegar(cli, origen) {
+      const linkGuardado = obtenerLinkUbicacionCliente(cli);
+      const tieneDestino = Number.isFinite(cli.lat) && Number.isFinite(cli.lng);
+      const destinoParam = tieneDestino
+        ? `${cli.lat},${cli.lng}`
+        : (linkGuardado || `${cli.direccion || cli.nombre} ${cli.zona || ''}`);
+
+      if (origen && Number.isFinite(origen.lat) && Number.isFinite(origen.lng)) {
+        return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origen.lat + ',' + origen.lng)}&destination=${encodeURIComponent(destinoParam)}&travelmode=driving`;
+      }
+      if (tieneDestino) {
+        return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(cli.lat + ',' + cli.lng)}&travelmode=driving`;
+      }
+      return linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destinoParam)}`;
     }
 
     function mostrarToast(mensaje, tipo = 'info') {
@@ -1730,13 +1776,6 @@
         return false;
       }
 
-      if (window.location.protocol === 'file:' || window.location.protocol === 'content:') {
-        actualizarEtiquetaEstadoFirebase(
-          'Estado nube: Credenciales guardadas. En archivos locales (content:// o file://) el navegador puede limitar Firebase Auth; usa Modo Local o un enlace https://.',
-          true
-        );
-      }
-
       try {
         const [{ initializeApp, getApps, getApp }, { getAuth, onAuthStateChanged }, { getFirestore, doc, setDoc, onSnapshot }] = await Promise.all([
           import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js'),
@@ -1882,6 +1921,7 @@
 
       actualizarEtiquetaEstadoFirebase('', usuarioActual.tipo === 'nube');
       suscribirNubeSiAplica();
+      iniciarSeguimientoUbicacionSuave();
       renderTodo();
       if (mostrarAviso) {
         mostrarToast('Sesión iniciada en ' + (sesion.tipo === 'nube' ? 'Modo Nube.' : 'Modo Local.'), 'exito');
@@ -1892,6 +1932,10 @@
       if (typeof unsubscribeFirestoreDoc === 'function') {
         unsubscribeFirestoreDoc();
         unsubscribeFirestoreDoc = null;
+      }
+      if (watchIdUsuario !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdUsuario);
+        watchIdUsuario = null;
       }
       try {
         localStorage.removeItem(SESION_LOCAL_KEY);
@@ -2469,11 +2513,17 @@
       mostrarToast('Obteniendo ubicación GPS actual...', 'info');
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const latStr = pos.coords.latitude.toFixed(6);
-          const lngStr = pos.coords.longitude.toFixed(6);
+          const latNum = Number(pos.coords.latitude.toFixed(6));
+          const lngNum = Number(pos.coords.longitude.toFixed(6));
+          ubicacionUsuarioActual = {
+            lat: latNum,
+            lng: lngNum,
+            actualizadoEn: obtenerFechaHoraActual(),
+            usuario: usuarioActual?.email || 'Modo Local'
+          };
           const linkEl = document.getElementById('cliLinkUbicacion');
           if (linkEl) {
-            linkEl.value = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latStr + ',' + lngStr)}`;
+            linkEl.value = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latNum + ',' + lngNum)}`;
           }
           mostrarToast('Link de ubicación GPS capturado.', 'exito');
         },
@@ -2538,13 +2588,13 @@
           registrarBitacoraCliente(
             estadoApp.clientes[idx],
             marcadoAutomatico
-              ? `Editó datos y marcó automáticamente en el mapa (${latParsed}, ${lngParsed})`
+              ? `Editó datos y ubicó en el mapa (${latParsed}, ${lngParsed})`
               : 'Editó datos de la bodega'
           );
           cancelarFormCliente();
           await persistirCambios(
             marcadoAutomatico
-              ? 'Bodega actualizada y marcada automáticamente en el mapa.'
+              ? 'Bodega actualizada y ubicada en el mapa.'
               : 'Bodega actualizada correctamente.'
           );
           if (marcadoAutomatico) {
@@ -2572,7 +2622,7 @@
             usuario: actor,
             fecha: ahora,
             detalle: marcadoAutomatico
-              ? `Creó la bodega y la marcó en el mapa (${latParsed}, ${lngParsed})`
+              ? `Creó la bodega y la ubicó en el mapa (${latParsed}, ${lngParsed})`
               : 'Creó la bodega'
           }],
           ventas: []
@@ -2582,7 +2632,7 @@
         cancelarFormCliente();
         await persistirCambios(
           marcadoAutomatico
-            ? 'Nueva bodega agregada y marcada automáticamente en el mapa.'
+            ? 'Nueva bodega agregada y ubicada en el mapa.'
             : 'Nueva bodega agregada.'
         );
         if (marcadoAutomatico) {
@@ -3098,10 +3148,227 @@
         if (!cli) {
           ayuda.textContent = 'Crea o selecciona una bodega para marcar su ubicación directamente en el mapa.';
         } else if (modoMarcarEnMapa) {
-          ayuda.textContent = `Modo marcar activo: toca en el mapa donde queda "${cli.nombre}" para guardar su ubicación.`;
+          ayuda.textContent = `Modo marcar activo: toca en el mapa donde queda "${cli.nombre}" para guardar su ubicación. Toca un marcador existente para ver distancia y cómo llegar.`;
         } else {
-          ayuda.textContent = `Modo navegar activo (tocar el mapa no cambia pines). Seleccionada: "${cli.nombre}".`;
+          ayuda.textContent = `Modo navegar activo (tocar el mapa no cambia pines). Seleccionada: "${cli.nombre}". Toca un marcador para ver distancia y ruta.`;
         }
+      }
+    }
+
+    function dibujarMarcadorUsuarioEnMapa() {
+      if (typeof L === 'undefined' || !mapaLeafletInstance || !ubicacionUsuarioActual) return;
+      if (marcadorUsuarioLeaflet) {
+        mapaLeafletInstance.removeLayer(marcadorUsuarioLeaflet);
+      }
+      marcadorUsuarioLeaflet = L.circleMarker([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], {
+        radius: 9,
+        fillColor: '#BE4D31',
+        color: '#FFFDF9',
+        weight: 3,
+        opacity: 1,
+        fillOpacity: 0.95
+      }).addTo(mapaLeafletInstance);
+
+      marcadorUsuarioLeaflet.bindPopup(
+        `<strong>Tu ubicación actual</strong><br/><span style="font-size:11px">${escaparHTML(ubicacionUsuarioActual.actualizadoEn || '')}</span>`
+      );
+    }
+
+    function iniciarSeguimientoUbicacionSuave() {
+      if (!navigator.geolocation || watchIdUsuario !== null) return;
+      try {
+        watchIdUsuario = navigator.geolocation.watchPosition(
+          (pos) => {
+            ubicacionUsuarioActual = {
+              lat: Number(pos.coords.latitude.toFixed(6)),
+              lng: Number(pos.coords.longitude.toFixed(6)),
+              actualizadoEn: obtenerFechaHoraActual(),
+              usuario: usuarioActual?.email || 'Modo Local'
+            };
+            dibujarMarcadorUsuarioEnMapa();
+            if (bodegaRutaSeleccionadaId) {
+              const cliAct = estadoApp.clientes.find((c) => c.id === bodegaRutaSeleccionadaId);
+              if (cliAct) actualizarPanelRutaUI(cliAct);
+            }
+          },
+          () => {},
+          { enableHighAccuracy: false, maximumAge: 15000, timeout: 12000 }
+        );
+      } catch (e) {}
+    }
+
+    function centrarEnMiUbicacion(trazarSiHayBodega = false) {
+      if (!navigator.geolocation) {
+        mostrarToast('Este dispositivo no soporta geolocalización.', 'error');
+        return;
+      }
+      mostrarToast('Obteniendo tu ubicación...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          ubicacionUsuarioActual = {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            actualizadoEn: obtenerFechaHoraActual(),
+            usuario: usuarioActual?.email || 'Modo Local'
+          };
+          dibujarMarcadorUsuarioEnMapa();
+          if (mapaLeafletInstance) {
+            mapaLeafletInstance.setView([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], 15);
+          }
+          if (bodegaRutaSeleccionadaId) {
+            const cliAct = estadoApp.clientes.find((c) => c.id === bodegaRutaSeleccionadaId);
+            if (cliAct) actualizarPanelRutaUI(cliAct);
+          }
+          if (trazarSiHayBodega && bodegaRutaSeleccionadaId) {
+            trazarRutaEnApp(bodegaRutaSeleccionadaId);
+          } else {
+            mostrarToast('Tu ubicación se marcó en el mapa.', 'exito');
+          }
+        },
+        () => {
+          mostrarToast('No se pudo obtener tu ubicación GPS.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function actualizarPanelRutaUI(cli, extraTexto = '') {
+      const panel = document.getElementById('panelRutaBodega');
+      const titulo = document.getElementById('tituloRutaActiva');
+      const detalle = document.getElementById('detalleRutaActiva');
+      const subdetalle = document.getElementById('subdetalleRutaActiva');
+      const btnApp = document.getElementById('btnRutaEnAppPanel');
+      const btnGMaps = document.getElementById('btnRutaGoogleMapsPanel');
+      if (!panel) return;
+
+      if (!cli) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      bodegaRutaSeleccionadaId = cli.id;
+      const res = calcularResumenCliente(cli);
+      panel.classList.remove('hidden');
+
+      if (titulo) {
+        titulo.textContent = `${cli.nombre} (${cli.zona || 'General'}) · ${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}`;
+      }
+      if (btnGMaps) btnGMaps.href = obtenerUrlComoLlegar(cli, ubicacionUsuarioActual);
+      if (btnApp) btnApp.dataset.clienteId = cli.id;
+
+      const tieneCoords = Number.isFinite(cli.lat) && Number.isFinite(cli.lng);
+      const tieneOrigen = Boolean(ubicacionUsuarioActual && Number.isFinite(ubicacionUsuarioActual.lat) && Number.isFinite(ubicacionUsuarioActual.lng));
+
+      if (extraTexto) {
+        if (detalle) detalle.textContent = extraTexto;
+      } else if (tieneOrigen && tieneCoords) {
+        const km = calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, cli.lat, cli.lng);
+        if (detalle) detalle.textContent = `Distancia aprox. desde tu ubicación: ${formatearDistanciaTexto(km)} (en línea recta)`;
+      } else if (!tieneOrigen && tieneCoords) {
+        if (detalle) detalle.textContent = 'Toca "Mi ubicación" para calcular la distancia desde donde estás o abre Cómo llegar.';
+      } else {
+        if (detalle) detalle.textContent = 'Esta bodega no tiene coordenadas guardadas; puedes usar "Cómo llegar" con su dirección/link.';
+      }
+
+      if (subdetalle) {
+        subdetalle.textContent = cli.direccion
+          ? `Dirección: ${cli.direccion}`
+          : (tieneCoords ? `Coordenadas: ${cli.lat}, ${cli.lng}` : '');
+      }
+    }
+
+    function limpiarRutaEnMapa() {
+      bodegaRutaSeleccionadaId = null;
+      if (capaRutaLeaflet) {
+        capaRutaLeaflet.clearLayers();
+      }
+      const panel = document.getElementById('panelRutaBodega');
+      if (panel) panel.classList.add('hidden');
+    }
+
+    async function trazarRutaEnApp(clienteId) {
+      const targetId = clienteId || bodegaRutaSeleccionadaId || (document.getElementById('selectBodegaMarcarMapa')?.value || '');
+      const cli = estadoApp.clientes.find((c) => c.id === targetId);
+      if (!cli) {
+        mostrarToast('Selecciona una bodega primero.', 'error');
+        return;
+      }
+      if (!Number.isFinite(cli.lat) || !Number.isFinite(cli.lng)) {
+        mostrarToast('Esta bodega aún no tiene coordenadas marcadas en el mapa.', 'error');
+        return;
+      }
+
+      if (!ubicacionUsuarioActual && navigator.geolocation) {
+        mostrarToast('Buscando tu ubicación GPS para trazar la ruta...', 'info');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            ubicacionUsuarioActual = {
+              lat: Number(pos.coords.latitude.toFixed(6)),
+              lng: Number(pos.coords.longitude.toFixed(6)),
+              actualizadoEn: obtenerFechaHoraActual(),
+              usuario: usuarioActual?.email || 'Modo Local'
+            };
+            dibujarMarcadorUsuarioEnMapa();
+            trazarRutaEnApp(cli.id);
+          },
+          () => {
+            mostrarToast('No se pudo obtener tu GPS. Usa "Cómo llegar (Google Maps)" o activa la ubicación.', 'error');
+          },
+          { enableHighAccuracy: true, timeout: 9000 }
+        );
+        return;
+      }
+
+      if (!ubicacionUsuarioActual) {
+        mostrarToast('No hay ubicación de origen disponible. Usa "Cómo llegar (Google Maps)".', 'info');
+        actualizarPanelRutaUI(cli);
+        return;
+      }
+
+      if (typeof L !== 'undefined' && mapaLeafletInstance) {
+        if (!capaRutaLeaflet) {
+          capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+        }
+        capaRutaLeaflet.clearLayers();
+
+        const origenCoord = [ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng];
+        const destinoCoord = [cli.lat, cli.lng];
+        let puntosRuta = [origenCoord, destinoCoord];
+        let textoResumen = '';
+
+        const distDirectaKm = calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, cli.lat, cli.lng);
+
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          try {
+            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${ubicacionUsuarioActual.lng},${ubicacionUsuarioActual.lat};${cli.lng},${cli.lat}?overview=full&geometries=geojson`;
+            const resp = await fetch(osrmUrl);
+            if (resp.ok) {
+              const data = await resp.json();
+              const route = data?.routes?.[0];
+              const coordsGeo = route?.geometry?.coordinates;
+              if (Array.isArray(coordsGeo) && coordsGeo.length > 1) {
+                puntosRuta = coordsGeo.map((pt) => [pt[1], pt[0]]);
+                const kmRuta = (Number(route.distance) || 0) / 1000;
+                const minRuta = Math.max(1, Math.round((Number(route.duration) || 0) / 60));
+                textoResumen = `Ruta por calles: ${formatearDistanciaTexto(kmRuta)} · ~${minRuta} min estimados.`;
+              }
+            }
+          } catch (e) {}
+        }
+
+        if (!textoResumen) {
+          textoResumen = `Ruta trazada en la app (${formatearDistanciaTexto(distDirectaKm)} aprox.).`;
+        }
+
+        const linea = L.polyline(puntosRuta, {
+          color: '#287D5A',
+          weight: 5,
+          opacity: 0.92
+        }).addTo(capaRutaLeaflet);
+
+        mapaLeafletInstance.fitBounds(linea.getBounds(), { padding: [35, 35], maxZoom: 16 });
+        actualizarPanelRutaUI(cli, textoResumen);
+        mostrarToast(textoResumen, 'exito');
       }
     }
 
@@ -3126,8 +3393,9 @@
         lng: lngNum,
         linkUbicacion: linkMaps
       };
-      registrarBitacoraCliente(estadoApp.clientes[idx], `Marcó ubicación en el mapa (${origenLabel}: ${latNum}, ${lngNum})`);
+      registrarBitacoraCliente(estadoApp.clientes[idx], `Ubicó en el mapa (${origenLabel}: ${latNum}, ${lngNum})`);
       await persistirCambios(`Ubicación guardada para "${estadoApp.clientes[idx].nombre}".`);
+      actualizarPanelRutaUI(estadoApp.clientes[idx]);
     }
 
     async function quitarMarcaUbicacionBodega(clienteId = null) {
@@ -3147,6 +3415,9 @@
         lng: null,
         linkUbicacion: ''
       };
+      if (bodegaRutaSeleccionadaId === targetId) {
+        limpiarRutaEnMapa();
+      }
       registrarBitacoraCliente(estadoApp.clientes[idx], 'Quitó la marca de ubicación del mapa');
       await persistirCambios(`Marca quitada para "${estadoApp.clientes[idx].nombre}".`);
     }
@@ -3164,6 +3435,13 @@
       mostrarToast('Obteniendo ubicación GPS para marcar la bodega...', 'info');
       navigator.geolocation.getCurrentPosition(
         (pos) => {
+          ubicacionUsuarioActual = {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            actualizadoEn: obtenerFechaHoraActual(),
+            usuario: usuarioActual?.email || 'Modo Local'
+          };
+          dibujarMarcadorUsuarioEnMapa();
           asignarCoordenadasABodega(cliId, pos.coords.latitude, pos.coords.longitude, 'GPS');
         },
         () => {
@@ -3201,6 +3479,7 @@
             mapaLeafletInstance = L.map('mapaGeneralLeaflet', {
               detectRetina: true
             }).setView([10.2469, -67.5958], 13);
+
             const capaOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
               attribution: '&copy; OpenStreetMap contributors',
               maxZoom: 19
@@ -3226,7 +3505,9 @@
               {},
               { position: 'topright', collapsed: true }
             ).addTo(mapaLeafletInstance);
+
             capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+            capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
 
             mapaLeafletInstance.on('click', (ev) => {
               if (!modoMarcarEnMapa) return;
@@ -3239,28 +3520,66 @@
             });
           }
 
+          dibujarMarcadorUsuarioEnMapa();
           capaMarcadoresLeaflet.clearLayers();
           const bounds = [];
 
+          if (ubicacionUsuarioActual) {
+            bounds.push([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng]);
+          }
+
           conCoords.forEach((c) => {
             const res = calcularResumenCliente(c);
+            const tieneDeuda = res.deudaPendiente > 0.005;
+            const distTexto = (ubicacionUsuarioActual && Number.isFinite(ubicacionUsuarioActual.lat))
+              ? formatearDistanciaTexto(calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, c.lat, c.lng))
+              : '';
+            const urlComoLlegar = obtenerUrlComoLlegar(c, ubicacionUsuarioActual);
+
             const marker = L.marker([c.lat, c.lng]).addTo(capaMarcadoresLeaflet);
-            marker.bindPopup(`
-              <strong>${escaparHTML(c.nombre)}</strong><br/>
-              Zona: ${escaparHTML(c.zona || 'General')}<br/>
-              Saldo: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong>
-            `);
+            marker.bindTooltip(escaparHTML(c.nombre), {
+              permanent: false,
+              direction: 'top',
+              offset: [0, -28]
+            });
+
+            const popupHTML = `
+              <div style="min-width:190px;font-family:system-ui,sans-serif">
+                <div style="font-weight:800;font-size:13px;margin-bottom:2px">${escaparHTML(c.nombre)}</div>
+                <div style="font-size:11px;color:#633A29;margin-bottom:4px">Zona: ${escaparHTML(c.zona || 'General')}</div>
+                <div style="font-size:11px;font-weight:700;color:${tieneDeuda ? '#9E3E26' : '#1F6347'};margin-bottom:4px">
+                  ${tieneDeuda ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
+                </div>
+                ${distTexto ? `<div style="font-size:11px;font-weight:700;margin-bottom:6px">Distancia: ${escaparHTML(distTexto)}</div>` : ''}
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <a href="${escaparHTML(urlComoLlegar)}" target="_blank" rel="noopener noreferrer"
+                     style="display:inline-block;background:#2E1A12;color:#FFFDF9;padding:4px 8px;border-radius:8px;font-size:11px;font-weight:700;text-decoration:none">
+                    Cómo llegar
+                  </a>
+                </div>
+              </div>
+            `;
+            marker.bindPopup(popupHTML);
+
+            marker.on('click', () => {
+              const selBod = document.getElementById('selectBodegaMarcarMapa');
+              if (selBod) selBod.value = c.id;
+              actualizarEstadoVisualModoMapa();
+              actualizarPanelRutaUI(c);
+              marker.openPopup();
+            });
+
             bounds.push([c.lat, c.lng]);
           });
 
           setTimeout(() => {
             if (mapaLeafletInstance) {
               mapaLeafletInstance.invalidateSize();
-              if (bounds.length > 0) {
-                mapaLeafletInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+              if (bounds.length > 0 && !bodegaRutaSeleccionadaId) {
+                mapaLeafletInstance.fitBounds(bounds, { padding: [32, 32], maxZoom: 15 });
               }
             }
-          }, 120);
+          }, 130);
         }
       }
 
@@ -3268,7 +3587,7 @@
       if (conUbicacion.length === 0) {
         listaEl.innerHTML = `
           <div class="sm:col-span-2 bg-crema-50 rounded-3xl p-5 border border-tierra-200 text-center text-xs text-tierra-600">
-            No hay bodegas con link de ubicación registrado en esta zona. Puedes pegar el link al crear o editar una bodega.
+            No hay bodegas con ubicación registrada en esta zona. Puedes tocar el mapa, usar tu GPS o pegar el link al crear/editar una bodega.
           </div>
         `;
         return;
@@ -3276,30 +3595,47 @@
 
       listaEl.innerHTML = conUbicacion.map((c) => {
         const res = calcularResumenCliente(c);
-        const urlMaps = obtenerLinkUbicacionCliente(c);
+        const urlComoLlegar = obtenerUrlComoLlegar(c, ubicacionUsuarioActual);
+        const tieneCoords = Number.isFinite(c.lat) && Number.isFinite(c.lng);
+        const distTexto = (ubicacionUsuarioActual && tieneCoords)
+          ? formatearDistanciaTexto(calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, c.lat, c.lng))
+          : '';
+
         return `
-          <div class="bg-crema-50 rounded-2xl p-4 border border-tierra-200 flex items-center justify-between gap-3">
+          <div class="bg-crema-50 rounded-2xl p-4 border border-tierra-200 flex flex-col justify-between gap-3">
             <div class="min-w-0">
-              <div class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(c.nombre)}</div>
-              <div class="text-xs text-tierra-600 truncate">${escaparHTML(c.zona || 'General')} · ${escaparHTML(urlMaps)}</div>
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(c.nombre)}</div>
+                ${distTexto ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold bg-miel-100 text-miel-600 shrink-0">${escaparHTML(distTexto)}</span>` : ''}
+              </div>
+              <div class="text-xs text-tierra-600 truncate">${escaparHTML(c.zona || 'General')}${c.direccion ? ' · ' + escaparHTML(c.direccion) : ''}</div>
               <div class="text-[11px] font-bold mt-0.5 ${res.deudaPendiente > 0 ? 'text-terracota-700' : 'text-salvia-700'}">
                 ${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-action="trazar-ruta-app"
+                data-cliente-id="${escaparHTML(c.id)}"
+                ${tieneCoords ? '' : 'disabled'}
+                class="flex-1 py-2 px-2.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Ver distancia y ruta
+              </button>
               <a
-                href="${escaparHTML(urlMaps)}"
+                href="${escaparHTML(urlComoLlegar)}"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="px-3 py-2 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold"
+                class="flex-1 py-2 px-2.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold text-center"
               >
-                Abrir Mapa
+                Cómo llegar
               </a>
               <button
                 type="button"
                 data-action="quitar-marca-mapa"
                 data-cliente-id="${escaparHTML(c.id)}"
-                class="px-2.5 py-2 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold transition cursor-pointer"
+                class="py-2 px-2.5 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold transition cursor-pointer"
                 title="Quitar marca de ubicación"
               >
                 Quitar
@@ -3460,7 +3796,8 @@
         'Al realizar el pago por favor pasar el capture. !!Muchas gracias!!'
       );
 
-      return lineas.join('\n');
+      return lineas.join('
+');
     }
 
     function actualizarEnlaceWhatsAppDesdeTextarea() {
@@ -3548,6 +3885,7 @@
     async function confirmarReinicio() {
       estadoApp = crearEstadoInicialLimpio();
       clienteExpandidoId = null;
+      limpiarRutaEnMapa();
       cerrarModalReinicio();
       await persistirCambios('Aplicación reiniciada desde cero (sin registros de ejemplo).');
     }
@@ -3692,7 +4030,23 @@
       } else if (vistaActual === 'ventas-fecha') {
         renderVentasPorFecha();
       } else if (vistaActual === 'mapa') {
-        renderMapaYListaGPS();
+        if (!ubicacionUsuarioActual && navigator.geolocation) {
+          navigator.geolocation.getCurrentPosition(
+            (pos) => {
+              ubicacionUsuarioActual = {
+                lat: Number(pos.coords.latitude.toFixed(6)),
+                lng: Number(pos.coords.longitude.toFixed(6)),
+                actualizadoEn: obtenerFechaHoraActual(),
+                usuario: usuarioActual?.email || 'Modo Local'
+              };
+              renderMapaYListaGPS();
+            },
+            () => renderMapaYListaGPS(),
+            { enableHighAccuracy: false, timeout: 6000 }
+          );
+        } else {
+          renderMapaYListaGPS();
+        }
       } else if (vistaActual === 'productos') {
         renderProductos();
       } else if (vistaActual === 'historial') {
@@ -3822,6 +4176,15 @@
         case 'marcar-bodega-gps':
           marcarBodegaSeleccionadaConGPS();
           break;
+        case 'centrar-mi-ubicacion':
+          centrarEnMiUbicacion(false);
+          break;
+        case 'trazar-ruta-app':
+          trazarRutaEnApp(trigger.getAttribute('data-cliente-id'));
+          break;
+        case 'limpiar-ruta-mapa':
+          limpiarRutaEnMapa();
+          break;
         case 'quitar-marca-mapa-seleccionada':
           quitarMarcaUbicacionBodega(null);
           break;
@@ -3886,11 +4249,22 @@
       } else if (target.id === 'selectBodegaMarcarMapa') {
         actualizarEstadoVisualModoMapa();
         const cli = estadoApp.clientes.find((c) => c.id === target.value);
-        if (cli && Number.isFinite(cli.lat) && Number.isFinite(cli.lng) && mapaLeafletInstance) {
-          mapaLeafletInstance.setView([cli.lat, cli.lng], Math.max(mapaLeafletInstance.getZoom(), 15));
+        if (cli) {
+          if (Number.isFinite(cli.lat) && Number.isFinite(cli.lng) && mapaLeafletInstance) {
+            mapaLeafletInstance.setView([cli.lat, cli.lng], Math.max(mapaLeafletInstance.getZoom(), 15));
+          }
+          actualizarPanelRutaUI(cli);
         }
       }
     });
+
+    (function registrarServiceWorkerExterno() {
+      try {
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      } catch (e) {}
+    })();
 
     function arrancarAppSegura() {
       aplicarTemaGuardado();
@@ -3949,343 +4323,6 @@
     } else {
       arrancarAppSegura();
     }
-  
-    // =====================================================================
-    // REGISTRO DE SERVICE WORKER (./sw.js) + UBICACIÓN DE USUARIO + RUTAS
-    // =====================================================================
-    let marcadorUsuarioLeaflet = null;
-    let capaRutaLeaflet = null;
-    let ubicacionUsuarioActual = null;
-    let bodegaRutaSeleccionadaId = null;
-
-    (function registrarServiceWorkerExterno() {
-      try {
-        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-          navigator.serviceWorker.register('./sw.js').catch(() => {});
-        }
-      } catch (e) {}
-    })();
-
-    function obtenerUrlGoogleMapsRuta(cli, origen) {
-      const linkGuardado = obtenerLinkUbicacionCliente(cli);
-      const tieneCoordsDestino = Number.isFinite(cli.lat) && Number.isFinite(cli.lng);
-      const destinoParam = tieneCoordsDestino
-        ? `${cli.lat},${cli.lng}`
-        : (linkGuardado || `${cli.direccion || cli.nombre} ${cli.zona || ''}`);
-
-      if (origen && Number.isFinite(origen.lat) && Number.isFinite(origen.lng)) {
-        return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origen.lat + ',' + origen.lng)}&destination=${encodeURIComponent(destinoParam)}&travelmode=driving`;
-      }
-      if (tieneCoordsDestino) {
-        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cli.lat + ',' + cli.lng)}`;
-      }
-      return linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destinoParam)}`;
-    }
-
-    function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
-      const R = 6371;
-      const toRad = (v) => (v * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLon = toRad(lon2 - lon1);
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return R * c;
-    }
-
-    function actualizarPanelRutaUI(cli, extraTexto = '') {
-      const panel = document.getElementById('panelRutaBodega');
-      const titulo = document.getElementById('tituloRutaActiva');
-      const detalle = document.getElementById('detalleRutaActiva');
-      const btnApp = document.getElementById('btnRutaEnAppPanel');
-      const btnGMaps = document.getElementById('btnRutaGoogleMapsPanel');
-      if (!panel) return;
-
-      if (!cli) {
-        panel.classList.add('hidden');
-        return;
-      }
-
-      bodegaRutaSeleccionadaId = cli.id;
-      panel.classList.remove('hidden');
-      if (titulo) titulo.textContent = `Bodega: ${cli.nombre} (${cli.zona || 'General'})`;
-      if (btnGMaps) btnGMaps.href = obtenerUrlGoogleMapsRuta(cli, ubicacionUsuarioActual);
-      if (btnApp) btnApp.dataset.clienteId = cli.id;
-
-      if (extraTexto) {
-        if (detalle) detalle.textContent = extraTexto;
-      } else if (ubicacionUsuarioActual && Number.isFinite(cli.lat) && Number.isFinite(cli.lng)) {
-        const km = calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, cli.lat, cli.lng);
-        if (detalle) detalle.textContent = `Distancia aprox. en línea recta: ${km.toFixed(2)} km · Elige cómo ver la ruta.`;
-      } else if (detalle) {
-        detalle.textContent = 'Activa o toca "Mi ubicación" para trazar la ruta en el mapa o abre Google Maps.';
-      }
-    }
-
-    function limpiarRutaEnMapa() {
-      bodegaRutaSeleccionadaId = null;
-      if (capaRutaLeaflet) {
-        capaRutaLeaflet.clearLayers();
-      }
-      const panel = document.getElementById('panelRutaBodega');
-      if (panel) panel.classList.add('hidden');
-    }
-
-    async function trazarRutaEnApp(clienteId) {
-      const targetId = clienteId || bodegaRutaSeleccionadaId || (document.getElementById('selectBodegaMarcarMapa')?.value || '');
-      const cli = estadoApp.clientes.find((c) => c.id === targetId);
-      if (!cli) {
-        mostrarToast('Selecciona una bodega primero.', 'error');
-        return;
-      }
-      if (!Number.isFinite(cli.lat) || !Number.isFinite(cli.lng)) {
-        mostrarToast('Esta bodega aún no tiene coordenadas marcadas en el mapa.', 'error');
-        return;
-      }
-
-      if (!ubicacionUsuarioActual && navigator.geolocation) {
-        mostrarToast('Buscando tu ubicación GPS para trazar la ruta...', 'info');
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            ubicacionUsuarioActual = {
-              lat: Number(pos.coords.latitude.toFixed(6)),
-              lng: Number(pos.coords.longitude.toFixed(6)),
-              actualizadoEn: obtenerFechaHoraActual(),
-              usuario: usuarioActual?.email || 'Tú'
-            };
-            dibujarMarcadorUsuarioEnMapa();
-            trazarRutaEnApp(cli.id);
-          },
-          () => {
-            mostrarToast('No se pudo obtener tu GPS. Abre en Google Maps o activa la ubicación.', 'error');
-          },
-          { enableHighAccuracy: true, timeout: 9000 }
-        );
-        return;
-      }
-
-      if (!ubicacionUsuarioActual) {
-        mostrarToast('No hay ubicación de origen disponible. Puedes abrir la bodega en Google Maps.', 'info');
-        actualizarPanelRutaUI(cli);
-        return;
-      }
-
-      if (typeof L !== 'undefined' && mapaLeafletInstance) {
-        if (!capaRutaLeaflet) {
-          capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
-        }
-        capaRutaLeaflet.clearLayers();
-
-        const origenCoord = [ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng];
-        const destinoCoord = [cli.lat, cli.lng];
-        let puntosRuta = [origenCoord, destinoCoord];
-        let textoResumen = '';
-
-        const distDirectaKm = calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, cli.lat, cli.lng);
-
-        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
-          try {
-            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${ubicacionUsuarioActual.lng},${ubicacionUsuarioActual.lat};${cli.lng},${cli.lat}?overview=full&geometries=geojson`;
-            const resp = await fetch(osrmUrl);
-            if (resp.ok) {
-              const data = await resp.json();
-              const route = data?.routes?.[0];
-              const coordsGeo = route?.geometry?.coordinates;
-              if (Array.isArray(coordsGeo) && coordsGeo.length > 1) {
-                puntosRuta = coordsGeo.map((pt) => [pt[1], pt[0]]);
-                const kmRuta = (Number(route.distance) || 0) / 1000;
-                const minRuta = Math.max(1, Math.round((Number(route.duration) || 0) / 60));
-                textoResumen = `Ruta en la app: ${kmRuta.toFixed(2)} km · ~${minRuta} min estimados.`;
-              }
-            }
-          } catch (e) {}
-        }
-
-        if (!textoResumen) {
-          textoResumen = `Ruta trazada en la app (${distDirectaKm.toFixed(2)} km aprox.).`;
-        }
-
-        const linea = L.polyline(puntosRuta, {
-          color: '#287D5A',
-          weight: 5,
-          opacity: 0.9
-        }).addTo(capaRutaLeaflet);
-
-        mapaLeafletInstance.fitBounds(linea.getBounds(), { padding: [35, 35], maxZoom: 16 });
-        actualizarPanelRutaUI(cli, textoResumen);
-        mostrarToast(textoResumen, 'exito');
-      }
-    }
-
-    function dibujarMarcadorUsuarioEnMapa() {
-      if (typeof L === 'undefined' || !mapaLeafletInstance || !ubicacionUsuarioActual) return;
-      if (marcadorUsuarioLeaflet) {
-        mapaLeafletInstance.removeLayer(marcadorUsuarioLeaflet);
-      }
-      marcadorUsuarioLeaflet = L.circleMarker([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], {
-        radius: 9,
-        fillColor: '#BE4D31',
-        color: '#FFFDF9',
-        weight: 3,
-        opacity: 1,
-        fillOpacity: 0.95
-      }).addTo(mapaLeafletInstance);
-
-      marcadorUsuarioLeaflet.bindPopup(
-        `<strong>Tu ubicación actual</strong><br/>${escaparHTML(ubicacionUsuarioActual.usuario || 'Usuario')} · ${escaparHTML(ubicacionUsuarioActual.actualizadoEn || '')}`
-      );
-    }
-
-    function centrarEnMiUbicacion(trazarSiHayBodega = false) {
-      if (!navigator.geolocation) {
-        mostrarToast('Este dispositivo no soporta geolocalización.', 'error');
-        return;
-      }
-      mostrarToast('Obteniendo tu ubicación...', 'info');
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          ubicacionUsuarioActual = {
-            lat: Number(pos.coords.latitude.toFixed(6)),
-            lng: Number(pos.coords.longitude.toFixed(6)),
-            actualizadoEn: obtenerFechaHoraActual(),
-            usuario: usuarioActual?.email || 'Modo Local'
-          };
-          dibujarMarcadorUsuarioEnMapa();
-          if (mapaLeafletInstance) {
-            mapaLeafletInstance.setView([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], 15);
-          }
-          if (trazarSiHayBodega && bodegaRutaSeleccionadaId) {
-            trazarRutaEnApp(bodegaRutaSeleccionadaId);
-          } else {
-            mostrarToast('Tu ubicación se marcó en el mapa.', 'exito');
-          }
-        },
-        () => {
-          mostrarToast('No se pudo obtener tu ubicación GPS.', 'error');
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    }
-
-    const _renderMapaOriginal = renderMapaYListaGPS;
-    renderMapaYListaGPS = function () {
-      _renderMapaOriginal();
-
-      if (typeof L !== 'undefined' && mapaLeafletInstance) {
-        if (!capaRutaLeaflet) {
-          capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
-        }
-        dibujarMarcadorUsuarioEnMapa();
-
-        if (capaMarcadoresLeaflet) {
-          capaMarcadoresLeaflet.clearLayers();
-          const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
-          const bounds = [];
-          if (ubicacionUsuarioActual) {
-            bounds.push([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng]);
-          }
-          estadoApp.clientes
-            .filter((c) => (zonaSel === 'TODAS' || (c.zona || 'General') === zonaSel) && Number.isFinite(c.lat) && Number.isFinite(c.lng))
-            .forEach((c) => {
-              const res = calcularResumenCliente(c);
-              const marker = L.marker([c.lat, c.lng]).addTo(capaMarcadoresLeaflet);
-              marker.bindPopup(`
-                <div style="min-width:170px">
-                  <strong>${escaparHTML(c.nombre)}</strong><br/>
-                  <span style="font-size:11px">Zona: ${escaparHTML(c.zona || 'General')}</span><br/>
-                  <span style="font-size:11px">Saldo: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong></span>
-                </div>
-              `);
-              marker.on('click', () => {
-                const selBod = document.getElementById('selectBodegaMarcarMapa');
-                if (selBod) selBod.value = c.id;
-                actualizarEstadoVisualModoMapa();
-                actualizarPanelRutaUI(c);
-              });
-              bounds.push([c.lat, c.lng]);
-            });
-
-          setTimeout(() => {
-            if (mapaLeafletInstance) {
-              mapaLeafletInstance.invalidateSize();
-              if (bounds.length > 0 && !bodegaRutaSeleccionadaId) {
-                mapaLeafletInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
-              }
-            }
-          }, 140);
-        }
-      }
-
-      const listaEl = document.getElementById('listaPuntosGPS');
-      const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
-      const conUbicacion = estadoApp.clientes.filter((c) => {
-        if (zonaSel !== 'TODAS' && (c.zona || 'General') !== zonaSel) return false;
-        return Boolean(obtenerLinkUbicacionCliente(c));
-      });
-
-      if (listaEl && conUbicacion.length > 0) {
-        listaEl.innerHTML = conUbicacion.map((c) => {
-          const res = calcularResumenCliente(c);
-          const urlMaps = obtenerUrlGoogleMapsRuta(c, ubicacionUsuarioActual);
-          const tieneCoords = Number.isFinite(c.lat) && Number.isFinite(c.lng);
-          return `
-            <div class="bg-crema-50 rounded-2xl p-4 border border-tierra-200 flex flex-col justify-between gap-3">
-              <div class="min-w-0">
-                <div class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(c.nombre)}</div>
-                <div class="text-xs text-tierra-600 truncate">${escaparHTML(c.zona || 'General')} · ${escaparHTML(obtenerLinkUbicacionCliente(c))}</div>
-                <div class="text-[11px] font-bold mt-0.5 ${res.deudaPendiente > 0 ? 'text-terracota-700' : 'text-salvia-700'}">
-                  ${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
-                </div>
-              </div>
-              <div class="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  data-action="trazar-ruta-app"
-                  data-cliente-id="${escaparHTML(c.id)}"
-                  ${tieneCoords ? '' : 'disabled'}
-                  class="flex-1 py-2 px-2.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
-                >
-                  Ruta en la app
-                </button>
-                <a
-                  href="${escaparHTML(urlMaps)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="flex-1 py-2 px-2.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold text-center"
-                >
-                  Google Maps
-                </a>
-                <button
-                  type="button"
-                  data-action="quitar-marca-mapa"
-                  data-cliente-id="${escaparHTML(c.id)}"
-                  class="py-2 px-2.5 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold transition cursor-pointer"
-                  title="Quitar marca de ubicación"
-                >
-                  Quitar
-                </button>
-              </div>
-            </div>
-          `;
-        }).join('');
-      }
-    };
-
-    document.addEventListener('click', (e) => {
-      const trigger = e.target.closest('[data-action]');
-      if (!trigger) return;
-      const action = trigger.getAttribute('data-action');
-      if (action === 'trazar-ruta-app') {
-        trazarRutaEnApp(trigger.getAttribute('data-cliente-id'));
-      } else if (action === 'limpiar-ruta-mapa') {
-        limpiarRutaEnMapa();
-      } else if (action === 'centrar-mi-ubicacion') {
-        centrarEnMiUbicacion(false);
-      }
-    });
-
   </script>
 </body>
 </html>
