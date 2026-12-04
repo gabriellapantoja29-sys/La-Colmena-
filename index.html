@@ -793,13 +793,22 @@
               Toca una bodega para ver su historial vertical, alternar Pagado/Pendiente o cobrar por WhatsApp.
             </p>
           </div>
-          <button
-            type="button"
-            data-action="toggle-form-cliente"
-            class="w-full sm:w-auto px-4 py-3 rounded-2xl bg-terracota-600 hover:bg-terracota-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition cursor-pointer"
-          >
-            + Nueva Bodega
-          </button>
+          <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              data-action="abrir-cobro-lote"
+              class="flex-1 sm:flex-initial px-4 py-3 rounded-2xl bg-salvia-600 hover:bg-salvia-700 active:scale-[0.99] text-white text-xs sm:text-sm font-extrabold shadow-sm transition cursor-pointer"
+            >
+              Cobro múltiple (Deudores)
+            </button>
+            <button
+              type="button"
+              data-action="toggle-form-cliente"
+              class="flex-1 sm:flex-initial px-4 py-3 rounded-2xl bg-terracota-600 hover:bg-terracota-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition cursor-pointer"
+            >
+              + Nueva Bodega
+            </button>
+          </div>
         </div>
 
         <!-- Formulario Desplegable Crear / Editar Bodega -->
@@ -1434,6 +1443,141 @@
   </div>
 
   <!-- =====================================================================
+
+  <!-- =====================================================================
+       MODAL COBRO MÚLTIPLE / EN LOTE POR WHATSAPP (DEUDORES)
+       ===================================================================== -->
+  <div id="modalCobroLote" class="fixed inset-0 z-50 hidden bg-tierra-950/60 backdrop-blur-[1px] flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-crema-50 rounded-3xl max-w-lg w-full max-h-[92vh] overflow-y-auto p-5 sm:p-6 border border-tierra-200 shadow-xl space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-base font-extrabold text-tierra-900">
+            Cobro múltiple personalizado por WhatsApp
+          </h3>
+          <p class="text-[11px] text-tierra-600">
+            Selecciona bodegas con deuda (o todas) y envíales su mensaje personalizado paso a paso.
+          </p>
+        </div>
+        <button
+          type="button"
+          data-action="cerrar-modal-lote"
+          class="px-2.5 py-1 rounded-xl text-xs font-extrabold text-tierra-700 hover:bg-crema-200 cursor-pointer shrink-0"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div id="pasoSeleccionLote" class="space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="resumenSeleccionLote" class="text-xs font-extrabold text-tierra-800">0 seleccionadas</span>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-action="seleccionar-todos-deudores"
+              class="px-3 py-1.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-[11px] font-extrabold cursor-pointer"
+            >
+              Todos los que deben
+            </button>
+            <button
+              type="button"
+              data-action="limpiar-seleccion-lote"
+              class="px-3 py-1.5 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-[11px] font-bold cursor-pointer"
+            >
+              Limpiar
+            </button>
+          </div>
+        </div>
+
+        <div id="listaDeudoresLote" class="space-y-2 max-h-60 overflow-y-auto pr-0.5"></div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button
+            type="button"
+            data-action="cerrar-modal-lote"
+            class="px-4 py-2.5 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            data-action="iniciar-tanda-lote"
+            class="px-4 py-2.5 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs cursor-pointer"
+          >
+            Preparar mensajes
+          </button>
+        </div>
+      </div>
+
+      <div id="pasoEnvioGuiadoLote" class="hidden space-y-3">
+        <div class="flex items-center justify-between gap-2 rounded-2xl bg-crema-100 border border-tierra-200 px-3.5 py-2.5">
+          <div class="min-w-0">
+            <div id="progresoTandaLote" class="text-[11px] font-extrabold uppercase tracking-wide text-salvia-700">Cliente 1 de 1</div>
+            <div id="clienteActualLoteTitulo" class="text-sm font-extrabold text-tierra-900 truncate">Bodega</div>
+            <div id="clienteActualLoteSub" class="text-[11px] text-tierra-600 truncate">Teléfono y deuda</div>
+          </div>
+          <button
+            type="button"
+            data-action="volver-seleccion-lote"
+            class="px-2.5 py-1.5 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-[11px] font-bold cursor-pointer shrink-0"
+          >
+            Cambiar lista
+          </button>
+        </div>
+
+        <div id="chipsTandaLote" class="flex flex-wrap gap-1.5"></div>
+
+        <div>
+          <label for="textoMensajeLoteActual" class="block text-xs font-bold text-tierra-800 mb-1">
+            Mensaje personalizado para este cliente
+          </label>
+          <textarea
+            id="textoMensajeLoteActual"
+            rows="9"
+            class="w-full rounded-2xl border border-tierra-200 bg-white p-3 text-xs text-tierra-900 focus:outline-none focus:ring-2 focus:ring-salvia-500"
+          ></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              data-action="lote-anterior"
+              class="px-3 py-2.5 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold cursor-pointer"
+            >
+              ← Anterior
+            </button>
+            <button
+              type="button"
+              data-action="copiar-texto-lote"
+              class="px-3 py-2.5 rounded-2xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold cursor-pointer"
+            >
+              Copiar
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <a
+              id="btnAbrirWhatsAppLoteActual"
+              href="#"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="px-4 py-2.5 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs inline-flex items-center gap-1.5"
+            >
+              Enviar en WhatsApp
+            </a>
+            <button
+              type="button"
+              data-action="lote-siguiente"
+              class="px-4 py-2.5 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold cursor-pointer"
+            >
+              Siguiente →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
        MODAL CONFIRMACIÓN REINICIO LIMPIO (SIN DATOS DE EJEMPLO)
        ===================================================================== -->
   <div id="modalReinicio" class="fixed inset-0 z-50 hidden bg-tierra-950/60 backdrop-blur-[1px] flex items-center justify-center p-4">
@@ -3866,6 +4010,230 @@
       } catch (e) {
         mostrarToast('Selecciona y copia el texto del cuadro.', 'info');
       }
+
+    let clientesSeleccionadosLote = new Set();
+    let tandaCobroLoteIds = [];
+    let tandaCobroLoteIndice = 0;
+    let enviadosEnTandaLote = new Set();
+    let mensajesEditadosLote = {};
+
+    function obtenerClientesDeudores() {
+      return (estadoApp.clientes || []).filter((c) => calcularResumenCliente(c).deudaPendiente > 0.005);
+    }
+
+    function actualizarContadorSeleccionLote() {
+      const el = document.getElementById('resumenSeleccionLote');
+      if (!el) return;
+      const total = clientesSeleccionadosLote.size;
+      let sumaDeuda = 0;
+      clientesSeleccionadosLote.forEach((id) => {
+        const cli = estadoApp.clientes.find((c) => c.id === id);
+        if (cli) sumaDeuda += calcularResumenCliente(cli).deudaPendiente;
+      });
+      el.textContent = `${total} ${total === 1 ? 'seleccionada' : 'seleccionadas'} · Total: ${formatearMoneda(sumaDeuda)}`;
+    }
+
+    function renderListaDeudoresLote() {
+      const cont = document.getElementById('listaDeudoresLote');
+      if (!cont) return;
+      const deudores = obtenerClientesDeudores();
+      const validIds = new Set(deudores.map((d) => d.id));
+      Array.from(clientesSeleccionadosLote).forEach((id) => {
+        if (!validIds.has(id)) clientesSeleccionadosLote.delete(id);
+      });
+
+      if (deudores.length === 0) {
+        cont.innerHTML = `
+          <div class="rounded-2xl bg-crema-100 border border-tierra-200 p-4 text-center text-xs text-tierra-600">
+            Ninguna bodega tiene saldo pendiente por cobrar en este momento.
+          </div>
+        `;
+        actualizarContadorSeleccionLote();
+        return;
+      }
+
+      cont.innerHTML = deudores.map((c) => {
+        const res = calcularResumenCliente(c);
+        const checked = clientesSeleccionadosLote.has(c.id);
+        const tieneTel = Boolean((c.telefono || '').replace(/\D+/g, ''));
+        return `
+          <label class="flex items-center justify-between gap-3 rounded-2xl bg-white border border-tierra-200 p-3 cursor-pointer hover:bg-crema-100/60 transition">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <input
+                type="checkbox"
+                class="chk-deudor-lote w-4 h-4 accent-terracota-600 shrink-0"
+                data-cliente-id="${escaparHTML(c.id)}"
+                ${checked ? 'checked' : ''}
+              />
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold text-tierra-900 truncate">${escaparHTML(c.nombre)}</div>
+                <div class="text-[11px] text-tierra-600 truncate">
+                  ${escaparHTML(c.zona || 'General')}${c.telefono ? ' · ' + escaparHTML(c.telefono) : ' · Sin teléfono'}
+                </div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="text-xs font-extrabold text-terracota-700">${formatearMoneda(res.deudaPendiente)}</div>
+              ${!tieneTel ? '<div class="text-[10px] font-bold text-miel-600">Sin WhatsApp</div>' : ''}
+            </div>
+          </label>
+        `;
+      }).join('');
+
+      actualizarContadorSeleccionLote();
+    }
+
+    function abrirModalCobroLote() {
+      const deudores = obtenerClientesDeudores();
+      if (clientesSeleccionadosLote.size === 0 && deudores.length > 0) {
+        deudores.forEach((d) => clientesSeleccionadosLote.add(d.id));
+      }
+      const pasoSel = document.getElementById('pasoSeleccionLote');
+      const pasoGuiado = document.getElementById('pasoEnvioGuiadoLote');
+      if (pasoSel) pasoSel.classList.remove('hidden');
+      if (pasoGuiado) pasoGuiado.classList.add('hidden');
+      renderListaDeudoresLote();
+
+      const modal = document.getElementById('modalCobroLote');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function cerrarModalCobroLote() {
+      const modal = document.getElementById('modalCobroLote');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function seleccionarTodosDeudoresLote() {
+      clientesSeleccionadosLote = new Set(obtenerClientesDeudores().map((d) => d.id));
+      renderListaDeudoresLote();
+    }
+
+    function limpiarSeleccionLote() {
+      clientesSeleccionadosLote.clear();
+      renderListaDeudoresLote();
+    }
+
+    function actualizarEnlaceWhatsAppLoteActual() {
+      const cliId = tandaCobroLoteIds[tandaCobroLoteIndice];
+      const cli = estadoApp.clientes.find((c) => c.id === cliId);
+      const textoFinal = document.getElementById('textoMensajeLoteActual')?.value || '';
+      const linkWA = document.getElementById('btnAbrirWhatsAppLoteActual');
+      const digitosTel = (cli?.telefono || '').replace(/\D+/g, '');
+      const waBase = digitosTel ? `https://wa.me/${digitosTel}` : 'https://wa.me/';
+      if (linkWA) {
+        linkWA.href = `${waBase}?text=${encodeURIComponent(textoFinal)}`;
+      }
+    }
+
+    function renderPasoEnvioGuiadoLote() {
+      const cliId = tandaCobroLoteIds[tandaCobroLoteIndice];
+      const cli = estadoApp.clientes.find((c) => c.id === cliId);
+      if (!cli) return;
+
+      const res = calcularResumenCliente(cli);
+      const progEl = document.getElementById('progresoTandaLote');
+      const titEl = document.getElementById('clienteActualLoteTitulo');
+      const subEl = document.getElementById('clienteActualLoteSub');
+      const txtEl = document.getElementById('textoMensajeLoteActual');
+      const chipsEl = document.getElementById('chipsTandaLote');
+
+      if (progEl) progEl.textContent = `Cliente ${tandaCobroLoteIndice + 1} de ${tandaCobroLoteIds.length}`;
+      if (titEl) titEl.textContent = cli.nombre || 'Bodega';
+      if (subEl) {
+        subEl.textContent = `Debe ${formatearMoneda(res.deudaPendiente)} · ${cli.telefono || 'Sin teléfono (abrirá selector WA)'}`;
+      }
+
+      if (txtEl) {
+        txtEl.value = Object.prototype.hasOwnProperty.call(mensajesEditadosLote, cli.id)
+          ? mensajesEditadosLote[cli.id]
+          : generarTextoWA(cli);
+      }
+
+      if (chipsEl) {
+        chipsEl.innerHTML = tandaCobroLoteIds.map((id, idx) => {
+          const cItem = estadoApp.clientes.find((x) => x.id === id);
+          const esActual = idx === tandaCobroLoteIndice;
+          const esEnviado = enviadosEnTandaLote.has(id);
+          const clase = esActual
+            ? 'bg-tierra-900 text-crema-50'
+            : (esEnviado ? 'bg-salvia-100 text-salvia-700 border border-salvia-500/35' : 'bg-crema-200 text-tierra-800');
+          return `
+            <button
+              type="button"
+              data-action="ir-cliente-lote"
+              data-indice-lote="${idx}"
+              class="px-2.5 py-1 rounded-xl text-[11px] font-extrabold cursor-pointer ${clase}"
+            >
+              ${idx + 1}. ${escaparHTML((cItem?.nombre || 'Cliente').slice(0, 14))}${esEnviado ? ' ✓' : ''}
+            </button>
+          `;
+        }).join('');
+      }
+
+      actualizarEnlaceWhatsAppLoteActual();
+    }
+
+    function iniciarTandaCobroLote() {
+      const ids = Array.from(clientesSeleccionadosLote).filter((id) => {
+        const cli = estadoApp.clientes.find((c) => c.id === id);
+        return cli && calcularResumenCliente(cli).deudaPendiente > 0.005;
+      });
+      if (ids.length === 0) {
+        mostrarToast('Selecciona al menos una bodega con saldo pendiente.', 'error');
+        return;
+      }
+      tandaCobroLoteIds = ids;
+      tandaCobroLoteIndice = 0;
+      enviadosEnTandaLote = new Set();
+      mensajesEditadosLote = {};
+
+      const pasoSel = document.getElementById('pasoSeleccionLote');
+      const pasoGuiado = document.getElementById('pasoEnvioGuiadoLote');
+      if (pasoSel) pasoSel.classList.add('hidden');
+      if (pasoGuiado) pasoGuiado.classList.remove('hidden');
+      renderPasoEnvioGuiadoLote();
+    }
+
+    function volverSeleccionLote() {
+      const pasoSel = document.getElementById('pasoSeleccionLote');
+      const pasoGuiado = document.getElementById('pasoEnvioGuiadoLote');
+      if (pasoGuiado) pasoGuiado.classList.add('hidden');
+      if (pasoSel) pasoSel.classList.remove('hidden');
+      renderListaDeudoresLote();
+    }
+
+    function avanzarTandaLote(delta) {
+      if (tandaCobroLoteIds.length === 0) return;
+      const actualId = tandaCobroLoteIds[tandaCobroLoteIndice];
+      const txtVal = document.getElementById('textoMensajeLoteActual')?.value;
+      if (actualId && typeof txtVal === 'string') {
+        mensajesEditadosLote[actualId] = txtVal;
+      }
+      if (delta > 0 && actualId) {
+        enviadosEnTandaLote.add(actualId);
+      }
+      const siguiente = tandaCobroLoteIndice + delta;
+      if (siguiente < 0) {
+        tandaCobroLoteIndice = 0;
+      } else if (siguiente >= tandaCobroLoteIds.length) {
+        mostrarToast('Completaste todos los clientes de esta tanda de cobro.', 'exito');
+        tandaCobroLoteIndice = tandaCobroLoteIds.length - 1;
+      } else {
+        tandaCobroLoteIndice = siguiente;
+      }
+      renderPasoEnvioGuiadoLote();
+    }
+
+    async function copiarTextoLoteActual() {
+      const txt = document.getElementById('textoMensajeLoteActual')?.value || '';
+      if (!txt) return;
+      try {
+        await navigator.clipboard.writeText(txt);
+        mostrarToast('Mensaje copiado al portapapeles.', 'exito');
+      } catch (e) {
+        mostrarToast('Selecciona y copia el texto del mensaje.', 'info');
+      }
+    }
     }
 
     function exportarJSON() {
@@ -4151,6 +4519,45 @@
         case 'copiar-texto-wa':
           copiarTextoWhatsApp();
           break;
+        case 'abrir-cobro-lote':
+          abrirModalCobroLote();
+          break;
+        case 'cerrar-modal-lote':
+          cerrarModalCobroLote();
+          break;
+        case 'seleccionar-todos-deudores':
+          seleccionarTodosDeudoresLote();
+          break;
+        case 'limpiar-seleccion-lote':
+          limpiarSeleccionLote();
+          break;
+        case 'iniciar-tanda-lote':
+          iniciarTandaCobroLote();
+          break;
+        case 'volver-seleccion-lote':
+          volverSeleccionLote();
+          break;
+        case 'lote-anterior':
+          avanzarTandaLote(-1);
+          break;
+        case 'lote-siguiente':
+          avanzarTandaLote(1);
+          break;
+        case 'copiar-texto-lote':
+          copiarTextoLoteActual();
+          break;
+        case 'ir-cliente-lote':
+          {
+            const idxTarget = Number(trigger.getAttribute('data-indice-lote'));
+            if (Number.isInteger(idxTarget) && idxTarget >= 0 && idxTarget < tandaCobroLoteIds.length) {
+              const actualId = tandaCobroLoteIds[tandaCobroLoteIndice];
+              const txtVal = document.getElementById('textoMensajeLoteActual')?.value;
+              if (actualId && typeof txtVal === 'string') mensajesEditadosLote[actualId] = txtVal;
+              tandaCobroLoteIndice = idxTarget;
+              renderPasoEnvioGuiadoLote();
+            }
+          }
+          break;
         case 'anotar-compra-cliente':
           cambiarVista('nueva-venta', trigger.getAttribute('data-cliente-id'));
           break;
@@ -4230,6 +4637,10 @@
       } else if (target.id === 'textoMensajeWhatsApp') {
         actualizarEnlaceWhatsAppDesdeTextarea();
       }
+      } else if (target.id === 'textoMensajeLoteActual') {
+        const actualId = tandaCobroLoteIds[tandaCobroLoteIndice];
+        if (actualId) mensajesEditadosLote[actualId] = target.value;
+        actualizarEnlaceWhatsAppLoteActual();
     });
 
     document.addEventListener('change', (e) => {
@@ -4259,6 +4670,13 @@
         const inp = document.getElementById('filtroFechaExacta');
         if (inp) inp.value = val;
         renderVentasPorFecha();
+      } else if (target.classList && target.classList.contains('chk-deudor-lote')) {
+        const cid = target.getAttribute('data-cliente-id');
+        if (cid) {
+          if (target.checked) clientesSeleccionadosLote.add(cid);
+          else clientesSeleccionadosLote.delete(cid);
+          actualizarContadorSeleccionLote();
+        }
       } else if (target.id === 'selectBodegaMarcarMapa') {
         actualizarEstadoVisualModoMapa();
         const cli = estadoApp.clientes.find((c) => c.id === target.value);
