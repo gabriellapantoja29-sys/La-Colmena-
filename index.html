@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
   <title>La Colmena — Ventas, Bodegas, Mapa y Cobros</title>
 
-  <!-- Tailwind CSS -->
+  <!-- Tailwind CSS (opcional con internet, con respaldo CSS offline abajo) -->
   <script src="https://cdn.tailwindcss.com"></script>
 
-  <!-- Leaflet CSS y JS para Mapa de Ruta -->
+  <!-- Leaflet CSS y JS para Mapa de Ruta (opcional con internet) -->
   <link
     rel="stylesheet"
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
@@ -20,11 +20,6 @@
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
     crossorigin=""
   ></script>
-
-  <!-- Fuente Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 
   <script>
     // Configuración de colores cálidos y tipografía para La Colmena
@@ -81,7 +76,7 @@
     html, body {
       margin: 0;
       padding: 0;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
       background-color: #FBF5EE;
       color: #2E1A12;
       -webkit-tap-highlight-color: transparent;
@@ -90,6 +85,162 @@
     button, [role="button"], a, input, select, textarea {
       touch-action: manipulation;
     }
+    .hidden {
+      display: none !important;
+    }
+
+    /* Estilos de respaldo 100% offline por si Tailwind CDN no carga sin internet */
+    .min-h-screen { min-height: 100vh; }
+    .flex { display: flex; }
+    .flex-col { flex-direction: column; }
+    .flex-1 { flex: 1 1 0%; }
+    .flex-wrap { flex-wrap: wrap; }
+    .flex-grow { flex-grow: 1; }
+    .shrink-0 { flex-shrink: 0; }
+    .items-center { align-items: center; }
+    .items-end { align-items: flex-end; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .justify-end { justify-content: flex-end; }
+    .grid { display: grid; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gap-1 { gap: 0.25rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-3\.5 { gap: 0.875rem; }
+    .gap-4 { gap: 1rem; }
+    .space-y-1 > * + * { margin-top: 0.25rem; }
+    .space-y-1\.5 > * + * { margin-top: 0.375rem; }
+    .space-y-2 > * + * { margin-top: 0.5rem; }
+    .space-y-2\.5 > * + * { margin-top: 0.625rem; }
+    .space-y-3 > * + * { margin-top: 0.75rem; }
+    .space-y-3\.5 > * + * { margin-top: 0.875rem; }
+    .space-y-4 > * + * { margin-top: 1rem; }
+    .space-y-5 > * + * { margin-top: 1.25rem; }
+    .w-full { width: 100%; }
+    .w-4 { width: 1rem; }
+    .h-4 { height: 1rem; }
+    .w-5 { width: 1.25rem; }
+    .h-5 { height: 1.25rem; }
+    .w-8 { width: 2rem; }
+    .h-8 { height: 2rem; }
+    .w-10 { width: 2.5rem; }
+    .h-10 { height: 2.5rem; }
+    .w-14 { width: 3.5rem; }
+    .h-14 { height: 3.5rem; }
+    .max-w-sm { max-width: 24rem; }
+    .max-w-md { max-width: 28rem; }
+    .max-w-lg { max-width: 32rem; }
+    .max-w-5xl { max-width: 64rem; }
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .mb-0\.5 { margin-bottom: 0.125rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-3\.5 { padding: 0.875rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .p-6 { padding: 1.5rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+    .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    .py-6 { padding-top: 1.5rem; padding-bottom: 1.5rem; }
+    .pt-0\.5 { padding-top: 0.125rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .pt-3 { padding-top: 0.75rem; }
+    .pb-2 { padding-bottom: 0.5rem; }
+    .pb-2\.5 { padding-bottom: 0.625rem; }
+    .pb-5 { padding-bottom: 1.25rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-3xl { border-radius: 1.5rem; }
+    .rounded-full { border-radius: 9999px; }
+    .border { border-width: 1px; border-style: solid; }
+    .border-t { border-top-width: 1px; border-top-style: solid; }
+    .border-b { border-bottom-width: 1px; border-bottom-style: solid; }
+    .border-tierra-200 { border-color: #E9D9CE; }
+    .border-tierra-700 { border-color: #633A29; }
+    .border-crema-200 { border-color: #F2E7DA; }
+    .border-salvia-500\/25, .border-salvia-500\/35 { border-color: rgba(53, 155, 112, 0.35); }
+    .border-terracota-500\/25, .border-terracota-500\/30, .border-terracota-500\/35, .border-terracota-500\/40, .border-terracota-500\/50 { border-color: rgba(212, 96, 67, 0.35); }
+    .border-miel-600\/25, .border-miel-600\/30 { border-color: rgba(181, 110, 30, 0.3); }
+    .bg-white { background-color: #FFFFFF; }
+    .bg-crema-50 { background-color: #FFFDF9; }
+    .bg-crema-100 { background-color: #FBF5EE; }
+    .bg-crema-200 { background-color: #F2E7DA; }
+    .bg-tierra-900 { background-color: #2E1A12; }
+    .bg-tierra-800 { background-color: #46281C; }
+    .bg-salvia-600 { background-color: #287D5A; }
+    .bg-salvia-100 { background-color: #E3F5EC; }
+    .bg-terracota-600 { background-color: #BE4D31; }
+    .bg-terracota-100 { background-color: #FCECE8; }
+    .bg-miel-100 { background-color: #FDF3E3; }
+    .text-white { color: #FFFFFF; }
+    .text-crema-50 { color: #FFFDF9; }
+    .text-crema-100 { color: #FBF5EE; }
+    .text-tierra-900 { color: #2E1A12; }
+    .text-tierra-800 { color: #46281C; }
+    .text-tierra-700 { color: #633A29; }
+    .text-tierra-600 { color: #824E38; }
+    .text-tierra-300 { color: #D7BFB0; }
+    .text-tierra-200 { color: #E9D9CE; }
+    .text-salvia-700 { color: #1F6347; }
+    .text-salvia-600 { color: #287D5A; }
+    .text-terracota-700 { color: #9E3E26; }
+    .text-terracota-600 { color: #BE4D31; }
+    .text-miel-600 { color: #B56E1E; }
+    .text-\[10px\] { font-size: 10px; }
+    .text-\[11px\] { font-size: 11px; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .font-extrabold { font-weight: 800; }
+    .uppercase { text-transform: uppercase; }
+    .italic { font-style: italic; }
+    .underline { text-decoration: underline; }
+    .text-center { text-align: center; }
+    .text-left { text-align: left; }
+    .text-right { text-align: right; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .overflow-hidden { overflow: hidden; }
+    .min-w-0 { min-width: 0; }
+    .shadow-sm, .shadow-md, .shadow-lg, .shadow-xl { box-shadow: 0 4px 12px rgba(46, 26, 18, 0.08); }
+    .sticky { position: sticky; }
+    .top-0 { top: 0; }
+    .z-30 { z-index: 30; }
+    .z-50 { z-index: 50; }
+    .fixed { position: fixed; }
+    .inset-0 { inset: 0; }
+    .bg-tierra-950\/60 { background-color: rgba(31, 17, 11, 0.6); }
+    .cursor-pointer { cursor: pointer; }
+    button { border: none; font-family: inherit; }
+    input, select, textarea { font-family: inherit; }
+
     #mapaGeneralLeaflet {
       height: 340px;
       width: 100%;
@@ -141,7 +292,6 @@
     html.dark-mode .text-tierra-600 {
       color: #D7BFB0 !important;
     }
-
   </style>
 
   <script>
@@ -203,7 +353,9 @@
         <!-- Acceso Rápido en Modo Local (sin nube) -->
         <button
           type="button"
+          id="btnEntrarModoLocal"
           data-action="entrar-modo-local"
+          onclick="if(window.entrarModoLocalDirecto){window.entrarModoLocalDirecto();}"
           class="w-full py-3.5 px-4 rounded-2xl bg-salvia-600 hover:bg-salvia-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition flex items-center justify-center gap-2 cursor-pointer"
         >
           <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
@@ -1174,12 +1326,34 @@
   </div>
 
   <!-- =====================================================================
+       RESPALDO INMEDIATO SIN DEPENDER DE INTERNET NI DE MÓDULOS REMOTOS
+       ===================================================================== -->
+  <script>
+    window.entrarModoLocalDirecto = function () {
+      var sesion = { email: 'Modo Local', uid: 'local', tipo: 'local' };
+      try {
+        localStorage.setItem('la_colmena_sesion_local_v1', JSON.stringify(sesion));
+      } catch (e) {}
+      if (typeof window.abrirAppConUsuario === 'function') {
+        window.abrirAppConUsuario(sesion, true);
+      } else {
+        var pa = document.getElementById('pantallaAcceso');
+        var ap = document.getElementById('appPrincipal');
+        if (pa) pa.classList.add('hidden');
+        if (ap) ap.classList.remove('hidden');
+      }
+    };
+  </script>
+
+  <!-- =====================================================================
        LÓGICA PRINCIPAL DE LA COLMENA (LOCALSTORAGE + FIREBASE OPCIONAL)
        ===================================================================== -->
   <script type="module">
     const STORAGE_KEY = 'la_colmena_estado_v1';
     const FB_CONFIG_KEY = 'la_colmena_firebase_config_v1';
     const SESION_LOCAL_KEY = 'la_colmena_sesion_local_v1';
+    const ULTIMA_SESION_NUBE_KEY = 'la_colmena_ultima_sesion_nube_v1';
+    const PENDIENTE_SYNC_KEY = 'la_colmena_pendiente_sync_v1';
 
     let modoRegistroAuth = false;
     let vistaActual = 'clientes';
@@ -1194,7 +1368,6 @@
     let firebaseAuthInstance = null;
     let firebaseDbInstance = null;
     let unsubscribeFirestoreDoc = null;
-    const PENDIENTE_SYNC_KEY = 'la_colmena_pendiente_sync_v1';
     let usuarioActual = null;
     let guardandoDesdeNube = false;
     let sincronizandoPendientes = false;
@@ -1217,7 +1390,6 @@
       }
     }
 
-    // Estado inicial limpio: sin bodegas ni ventas de ejemplo
     function crearEstadoInicialLimpio() {
       return {
         clientes: [],
@@ -1258,7 +1430,6 @@
       if (!link || typeof link !== 'string') return null;
       const texto = decodeURIComponent(link.trim());
 
-      // Patrones comunes en enlaces de Google Maps, Waze, OSM o coordenadas directas
       const patrones = [
         /@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
         /[?&]q=(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/,
@@ -1275,7 +1446,6 @@
       for (let i = 0; i < patrones.length; i++) {
         const match = texto.match(patrones[i]);
         if (match) {
-          // El patrón de !2dLNG!3dLAT tiene longitud primero y latitud segundo
           const esLngLat = patrones[i].source.includes('!2d');
           const lat = parseFloat(esLngLat ? match[2] : match[1]);
           const lng = parseFloat(esLngLat ? match[1] : match[2]);
@@ -1288,6 +1458,7 @@
     }
 
     async function geocodificarDireccionSiEsPosible(direccion, zona) {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return null;
       const consulta = [direccion, zona, 'Venezuela'].map((s) => (s || '').trim()).filter(Boolean).join(', ');
       if (!consulta || consulta === 'Venezuela') return null;
       try {
@@ -1503,12 +1674,16 @@
     }
 
     async function inicializarFirebaseSiHayConfig(cfgManual = null) {
-      const cfg = cfgManual || credencialesCompletas(obtenerCredencialesFirebaseFormulario())
-        ? (cfgManual || obtenerCredencialesFirebaseFormulario())
-        : cargarCredencialesFirebaseGuardadas();
+      const cfgForm = obtenerCredencialesFirebaseFormulario();
+      const cfg = cfgManual || (credencialesCompletas(cfgForm) ? cfgForm : cargarCredencialesFirebaseGuardadas());
 
       if (!credencialesCompletas(cfg)) {
         actualizarEtiquetaEstadoFirebase('Estado nube: No configurada (Modo Local activo).', false);
+        return false;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        actualizarEtiquetaEstadoFirebase('Estado nube: Sin conexión a internet (Modo Local listo para usar).', false);
         return false;
       }
 
@@ -1551,7 +1726,7 @@
 
         return true;
       } catch (err) {
-        actualizarEtiquetaEstadoFirebase('Estado nube: Error al inicializar Firebase (' + (err?.message || 'revisa credenciales') + '). Modo Local disponible.', false);
+        actualizarEtiquetaEstadoFirebase('Estado nube: Sin conexión o no disponible ahora. Modo Local activo.', false);
         return false;
       }
     }
@@ -1713,18 +1888,6 @@
         return;
       }
 
-      if (!firebaseAuthInstance) {
-        await inicializarFirebaseSiHayConfig();
-      }
-
-      if (!firebaseAuthInstance) {
-        if (errEl) {
-          errEl.textContent = 'Firebase no está configurado aún. Puedes usar "Entrar en Modo Local (sin nube)" o configurar Firebase abajo.';
-          errEl.classList.remove('hidden');
-        }
-        return;
-      }
-
       const emailNorm = email.toLowerCase();
       const USUARIOS_CACHE_KEY = 'la_colmena_usuarios_offline_v1';
 
@@ -1748,7 +1911,7 @@
         } catch (e) {}
       }
 
-      const sinConexion = (typeof navigator !== 'undefined' && navigator.onLine === false) || !firebaseAuthInstance;
+      const sinConexion = (typeof navigator !== 'undefined' && navigator.onLine === false);
 
       if (sinConexion) {
         const mapa = leerUsuariosCache();
@@ -1766,7 +1929,19 @@
         if (errEl) {
           errEl.textContent = guardado
             ? 'Contraseña incorrecta para la cuenta guardada sin internet.'
-            : 'Sin internet solo puedes abrir un usuario que ya haya iniciado sesión antes en este teléfono, o entrar en Modo Local.';
+            : 'Sin internet toca el botón verde "Entrar en Modo Local (sin nube)" arriba.';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (!firebaseAuthInstance) {
+        await inicializarFirebaseSiHayConfig();
+      }
+
+      if (!firebaseAuthInstance) {
+        if (errEl) {
+          errEl.textContent = 'No hay conexión con Firebase ahora. Usa el botón verde "Entrar en Modo Local (sin nube)" arriba.';
           errEl.classList.remove('hidden');
         }
         return;
@@ -1804,7 +1979,7 @@
         }
         let msg = err?.message || 'No se pudo autenticar.';
         if (window.location.protocol === 'file:' || window.location.protocol === 'content:') {
-          msg = 'En archivos abiertos directamente desde el teléfono (content:// o file://) el inicio de sesión con correo puede bloquearse. Usa "Entrar en Modo Local (sin nube)" o sube la app a un enlace https://.';
+          msg = 'En archivos abiertos directamente desde el teléfono (content:// o file://) el inicio de sesión con correo puede bloquearse. Usa "Entrar en Modo Local (sin nube)".';
         }
         if (errEl) {
           errEl.textContent = msg;
@@ -2122,8 +2297,6 @@
                   </div>
                 </div>
 
-
-
                 <div class="grid grid-cols-3 gap-2 text-center">
                   <div class="rounded-2xl bg-crema-100 p-2.5 border border-tierra-200">
                     <div class="text-[10px] font-bold uppercase text-tierra-600">Total Comprado</div>
@@ -2391,8 +2564,6 @@
     }
 
     async function alternarEstadoItem(ventaId, itemId) {
-      const actor = usuarioActual?.email || 'Modo Local';
-      const ahora = obtenerFechaHoraActual();
       let cambiado = false;
 
       estadoApp.clientes.forEach((c) => {
@@ -2415,8 +2586,6 @@
     }
 
     async function eliminarItemHistorial(ventaId, itemId) {
-      const actor = usuarioActual?.email || 'Modo Local';
-      const ahora = obtenerFechaHoraActual();
       let eliminado = false;
 
       estadoApp.clientes.forEach((c) => {
@@ -2601,7 +2770,6 @@
         return;
       }
 
-      const actor = usuarioActual?.email || 'Modo Local';
       const ahora = obtenerFechaHoraActual();
 
       if (!Array.isArray(estadoApp.clientes[cliIdx].ventas)) {
@@ -2651,7 +2819,6 @@
       const elPendiente = document.getElementById('resumenFechaPendiente');
       if (!contenedor) return;
 
-      // Recolectar todas las ventas de todos los clientes
       const todasVentas = [];
       const fechasSet = new Set();
 
@@ -2728,7 +2895,6 @@
         return;
       }
 
-      // Agrupar por día (descendente) y dentro de cada día por cliente
       const gruposPorDia = new Map();
       ventasFiltradas.forEach((v) => {
         const keyDia = v.dia || 'Sin fecha';
@@ -2740,7 +2906,6 @@
 
       contenedor.innerHTML = diasKeys.map((diaKey) => {
         const ventasDelDia = gruposPorDia.get(diaKey) || [];
-        // Agrupar por cliente dentro del día
         const clientesMap = new Map();
         let totalDia = 0;
 
@@ -3344,7 +3509,6 @@
       await persistirCambios('Aplicación reiniciada desde cero (sin registros de ejemplo).');
     }
 
-
     const TEMA_KEY = 'la_colmena_tema_v1';
     const LOGO_KEY = 'la_colmena_logo_v1';
 
@@ -3685,9 +3849,7 @@
       }
     });
 
-    const ULTIMA_SESION_NUBE_KEY = 'la_colmena_ultima_sesion_nube_v1';
-
-    async function arrancarAppSegura() {
+    function arrancarAppSegura() {
       aplicarTemaGuardado();
       aplicarLogoGuardado();
       cargarEstadoLocal();
@@ -3702,23 +3864,29 @@
         }
       } catch (e) {}
 
-      if (sesionGuardada && (!sesionGuardada.email || sesionGuardada.tipo === 'local' || (typeof navigator !== 'undefined' && navigator.onLine === false))) {
-        window.abrirAppConUsuario(sesionGuardada, false);
-        await inicializarFirebaseSiHayConfig();
-        return;
-      }
+      const estaOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
-      await inicializarFirebaseSiHayConfig();
-
-      if (sesionGuardada && sesionGuardada.tipo === 'nube' && (!firebaseAuthInstance || !firebaseAuthInstance.currentUser)) {
+      if (sesionGuardada) {
         window.abrirAppConUsuario(sesionGuardada, false);
+        if (!estaOffline) {
+          inicializarFirebaseSiHayConfig();
+        }
         return;
       }
 
       renderTodo();
+
+      if (!estaOffline) {
+        inicializarFirebaseSiHayConfig();
+      } else {
+        actualizarEtiquetaEstadoFirebase('Estado nube: Sin internet (Modo Local listo para usar).', false);
+      }
     }
 
     window.addEventListener('online', () => {
+      if (!firebaseAuthInstance) {
+        inicializarFirebaseSiHayConfig();
+      }
       if (usuarioActual && usuarioActual.tipo === 'nube' && hayPendienteSync()) {
         sincronizarConNube(true);
       }
