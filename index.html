@@ -308,7 +308,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="La Colmena" />
-  <link rel="manifest" href="data:application/manifest+json;base64,eyJuYW1lIjogIkxhIENvbG1lbmEiLCAic2hvcnRfbmFtZSI6ICJMYSBDb2xtZW5hIiwgInN0YXJ0X3VybCI6ICIuIiwgImRpc3BsYXkiOiAic3RhbmRhbG9uZSIsICJiYWNrZ3JvdW5kX2NvbG9yIjogIiNGQkY1RUUiLCAidGhlbWVfY29sb3IiOiAiIzJFMUExMiIsICJpY29ucyI6IFt7InNyYyI6ICJkYXRhOmltYWdlL3N2Zyt4bWwsJTNDc3ZnIHhtbG5zPSdodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2Zycgdmlld0JveD0nMCAwIDE5MiAxOTInJTNFJTNDcmVjdCB3aWR0aD0nMTkyJyBoZWlnaHQ9JzE5Micgcng9JzQwJyBmaWxsPSclMjMyRTFBMTInLyUzRSUzQ3BvbHlnb24gcG9pbnRzPSc5NiwzNCAxNTAsNjUgMTUwLDEyNyA5NiwxNTggNDIsMTI3IDQyLDY1JyBmaWxsPSdub25lJyBzdHJva2U9JyUyM0ZGRkRGOScgc3Ryb2tlLXdpZHRoPScxMCcvJTNFJTNDY2lyY2xlIGN4PSc5NicgY3k9Jzk2JyByPScyMCcgZmlsbD0nJTIzQkU0RDMxJy8lM0UlM0Mvc3ZnJTNFIiwgInNpemVzIjogIjE5MngxOTIiLCAidHlwZSI6ICJpbWFnZS9zdmcreG1sIiwgInB1cnBvc2UiOiAiYW55IG1hc2thYmxlIn1dfQ==" />
+  <link rel="manifest" href="./manifest.json" />
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='36' fill='%232E1A12'/%3E%3Cpolygon points='90,32 140,61 140,119 90,148 40,119 40,61' fill='none' stroke='%23FFFDF9' stroke-width='9'/%3E%3Ccircle cx='90' cy='90' r='18' fill='%23BE4D31'/%3E%3C/svg%3E" />
 </head>
 <body class="min-h-screen flex flex-col bg-crema-100 text-tierra-900">
@@ -1127,6 +1127,13 @@
               </button>
               <button
                 type="button"
+                data-action="centrar-mi-ubicacion"
+                class="py-2.5 px-3.5 rounded-2xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold transition cursor-pointer"
+              >
+                Mi ubicación
+              </button>
+              <button
+                type="button"
                 data-action="quitar-marca-mapa-seleccionada"
                 class="py-2.5 px-3.5 rounded-2xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold border border-terracota-500/30 transition cursor-pointer"
               >
@@ -1142,6 +1149,42 @@
 
         <div class="bg-crema-50 rounded-3xl p-3 sm:p-4 border border-tierra-200 shadow-md space-y-3">
           <div id="mapaGeneralLeaflet" class="rounded-2xl overflow-hidden border border-tierra-200"></div>
+          
+          <div id="panelRutaBodega" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div id="tituloRutaActiva" class="text-xs font-extrabold text-tierra-900 truncate">Ruta a bodega</div>
+                <div id="detalleRutaActiva" class="text-[11px] text-tierra-700">Calculando distancia...</div>
+              </div>
+              <button
+                type="button"
+                data-action="limpiar-ruta-mapa"
+                class="px-2.5 py-1.5 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-[11px] font-extrabold cursor-pointer shrink-0"
+              >
+                Quitar ruta
+              </button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button
+                type="button"
+                id="btnRutaEnAppPanel"
+                data-action="trazar-ruta-app"
+                class="flex-1 py-2 px-3 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold cursor-pointer"
+              >
+                Ruta en la app
+              </button>
+              <a
+                id="btnRutaGoogleMapsPanel"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="flex-1 py-2 px-3 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold text-center"
+              >
+                Abrir Google Maps
+              </a>
+            </div>
+          </div>
+
           <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-tierra-600 px-1">
             <span>Los marcadores muestran nombre, zona y saldo pendiente de cada bodega con ubicación.</span>
             <span id="contadorGPSMapa" class="font-bold text-tierra-800">0 bodegas con ubicación</span>
@@ -3906,6 +3949,343 @@
     } else {
       arrancarAppSegura();
     }
+  
+    // =====================================================================
+    // REGISTRO DE SERVICE WORKER (./sw.js) + UBICACIÓN DE USUARIO + RUTAS
+    // =====================================================================
+    let marcadorUsuarioLeaflet = null;
+    let capaRutaLeaflet = null;
+    let ubicacionUsuarioActual = null;
+    let bodegaRutaSeleccionadaId = null;
+
+    (function registrarServiceWorkerExterno() {
+      try {
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      } catch (e) {}
+    })();
+
+    function obtenerUrlGoogleMapsRuta(cli, origen) {
+      const linkGuardado = obtenerLinkUbicacionCliente(cli);
+      const tieneCoordsDestino = Number.isFinite(cli.lat) && Number.isFinite(cli.lng);
+      const destinoParam = tieneCoordsDestino
+        ? `${cli.lat},${cli.lng}`
+        : (linkGuardado || `${cli.direccion || cli.nombre} ${cli.zona || ''}`);
+
+      if (origen && Number.isFinite(origen.lat) && Number.isFinite(origen.lng)) {
+        return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origen.lat + ',' + origen.lng)}&destination=${encodeURIComponent(destinoParam)}&travelmode=driving`;
+      }
+      if (tieneCoordsDestino) {
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cli.lat + ',' + cli.lng)}`;
+      }
+      return linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destinoParam)}`;
+    }
+
+    function calcularDistanciaKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const toRad = (v) => (v * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function actualizarPanelRutaUI(cli, extraTexto = '') {
+      const panel = document.getElementById('panelRutaBodega');
+      const titulo = document.getElementById('tituloRutaActiva');
+      const detalle = document.getElementById('detalleRutaActiva');
+      const btnApp = document.getElementById('btnRutaEnAppPanel');
+      const btnGMaps = document.getElementById('btnRutaGoogleMapsPanel');
+      if (!panel) return;
+
+      if (!cli) {
+        panel.classList.add('hidden');
+        return;
+      }
+
+      bodegaRutaSeleccionadaId = cli.id;
+      panel.classList.remove('hidden');
+      if (titulo) titulo.textContent = `Bodega: ${cli.nombre} (${cli.zona || 'General'})`;
+      if (btnGMaps) btnGMaps.href = obtenerUrlGoogleMapsRuta(cli, ubicacionUsuarioActual);
+      if (btnApp) btnApp.dataset.clienteId = cli.id;
+
+      if (extraTexto) {
+        if (detalle) detalle.textContent = extraTexto;
+      } else if (ubicacionUsuarioActual && Number.isFinite(cli.lat) && Number.isFinite(cli.lng)) {
+        const km = calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, cli.lat, cli.lng);
+        if (detalle) detalle.textContent = `Distancia aprox. en línea recta: ${km.toFixed(2)} km · Elige cómo ver la ruta.`;
+      } else if (detalle) {
+        detalle.textContent = 'Activa o toca "Mi ubicación" para trazar la ruta en el mapa o abre Google Maps.';
+      }
+    }
+
+    function limpiarRutaEnMapa() {
+      bodegaRutaSeleccionadaId = null;
+      if (capaRutaLeaflet) {
+        capaRutaLeaflet.clearLayers();
+      }
+      const panel = document.getElementById('panelRutaBodega');
+      if (panel) panel.classList.add('hidden');
+    }
+
+    async function trazarRutaEnApp(clienteId) {
+      const targetId = clienteId || bodegaRutaSeleccionadaId || (document.getElementById('selectBodegaMarcarMapa')?.value || '');
+      const cli = estadoApp.clientes.find((c) => c.id === targetId);
+      if (!cli) {
+        mostrarToast('Selecciona una bodega primero.', 'error');
+        return;
+      }
+      if (!Number.isFinite(cli.lat) || !Number.isFinite(cli.lng)) {
+        mostrarToast('Esta bodega aún no tiene coordenadas marcadas en el mapa.', 'error');
+        return;
+      }
+
+      if (!ubicacionUsuarioActual && navigator.geolocation) {
+        mostrarToast('Buscando tu ubicación GPS para trazar la ruta...', 'info');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            ubicacionUsuarioActual = {
+              lat: Number(pos.coords.latitude.toFixed(6)),
+              lng: Number(pos.coords.longitude.toFixed(6)),
+              actualizadoEn: obtenerFechaHoraActual(),
+              usuario: usuarioActual?.email || 'Tú'
+            };
+            dibujarMarcadorUsuarioEnMapa();
+            trazarRutaEnApp(cli.id);
+          },
+          () => {
+            mostrarToast('No se pudo obtener tu GPS. Abre en Google Maps o activa la ubicación.', 'error');
+          },
+          { enableHighAccuracy: true, timeout: 9000 }
+        );
+        return;
+      }
+
+      if (!ubicacionUsuarioActual) {
+        mostrarToast('No hay ubicación de origen disponible. Puedes abrir la bodega en Google Maps.', 'info');
+        actualizarPanelRutaUI(cli);
+        return;
+      }
+
+      if (typeof L !== 'undefined' && mapaLeafletInstance) {
+        if (!capaRutaLeaflet) {
+          capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+        }
+        capaRutaLeaflet.clearLayers();
+
+        const origenCoord = [ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng];
+        const destinoCoord = [cli.lat, cli.lng];
+        let puntosRuta = [origenCoord, destinoCoord];
+        let textoResumen = '';
+
+        const distDirectaKm = calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, cli.lat, cli.lng);
+
+        if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+          try {
+            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${ubicacionUsuarioActual.lng},${ubicacionUsuarioActual.lat};${cli.lng},${cli.lat}?overview=full&geometries=geojson`;
+            const resp = await fetch(osrmUrl);
+            if (resp.ok) {
+              const data = await resp.json();
+              const route = data?.routes?.[0];
+              const coordsGeo = route?.geometry?.coordinates;
+              if (Array.isArray(coordsGeo) && coordsGeo.length > 1) {
+                puntosRuta = coordsGeo.map((pt) => [pt[1], pt[0]]);
+                const kmRuta = (Number(route.distance) || 0) / 1000;
+                const minRuta = Math.max(1, Math.round((Number(route.duration) || 0) / 60));
+                textoResumen = `Ruta en la app: ${kmRuta.toFixed(2)} km · ~${minRuta} min estimados.`;
+              }
+            }
+          } catch (e) {}
+        }
+
+        if (!textoResumen) {
+          textoResumen = `Ruta trazada en la app (${distDirectaKm.toFixed(2)} km aprox.).`;
+        }
+
+        const linea = L.polyline(puntosRuta, {
+          color: '#287D5A',
+          weight: 5,
+          opacity: 0.9
+        }).addTo(capaRutaLeaflet);
+
+        mapaLeafletInstance.fitBounds(linea.getBounds(), { padding: [35, 35], maxZoom: 16 });
+        actualizarPanelRutaUI(cli, textoResumen);
+        mostrarToast(textoResumen, 'exito');
+      }
+    }
+
+    function dibujarMarcadorUsuarioEnMapa() {
+      if (typeof L === 'undefined' || !mapaLeafletInstance || !ubicacionUsuarioActual) return;
+      if (marcadorUsuarioLeaflet) {
+        mapaLeafletInstance.removeLayer(marcadorUsuarioLeaflet);
+      }
+      marcadorUsuarioLeaflet = L.circleMarker([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], {
+        radius: 9,
+        fillColor: '#BE4D31',
+        color: '#FFFDF9',
+        weight: 3,
+        opacity: 1,
+        fillOpacity: 0.95
+      }).addTo(mapaLeafletInstance);
+
+      marcadorUsuarioLeaflet.bindPopup(
+        `<strong>Tu ubicación actual</strong><br/>${escaparHTML(ubicacionUsuarioActual.usuario || 'Usuario')} · ${escaparHTML(ubicacionUsuarioActual.actualizadoEn || '')}`
+      );
+    }
+
+    function centrarEnMiUbicacion(trazarSiHayBodega = false) {
+      if (!navigator.geolocation) {
+        mostrarToast('Este dispositivo no soporta geolocalización.', 'error');
+        return;
+      }
+      mostrarToast('Obteniendo tu ubicación...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          ubicacionUsuarioActual = {
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            actualizadoEn: obtenerFechaHoraActual(),
+            usuario: usuarioActual?.email || 'Modo Local'
+          };
+          dibujarMarcadorUsuarioEnMapa();
+          if (mapaLeafletInstance) {
+            mapaLeafletInstance.setView([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], 15);
+          }
+          if (trazarSiHayBodega && bodegaRutaSeleccionadaId) {
+            trazarRutaEnApp(bodegaRutaSeleccionadaId);
+          } else {
+            mostrarToast('Tu ubicación se marcó en el mapa.', 'exito');
+          }
+        },
+        () => {
+          mostrarToast('No se pudo obtener tu ubicación GPS.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    const _renderMapaOriginal = renderMapaYListaGPS;
+    renderMapaYListaGPS = function () {
+      _renderMapaOriginal();
+
+      if (typeof L !== 'undefined' && mapaLeafletInstance) {
+        if (!capaRutaLeaflet) {
+          capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+        }
+        dibujarMarcadorUsuarioEnMapa();
+
+        if (capaMarcadoresLeaflet) {
+          capaMarcadoresLeaflet.clearLayers();
+          const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
+          const bounds = [];
+          if (ubicacionUsuarioActual) {
+            bounds.push([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng]);
+          }
+          estadoApp.clientes
+            .filter((c) => (zonaSel === 'TODAS' || (c.zona || 'General') === zonaSel) && Number.isFinite(c.lat) && Number.isFinite(c.lng))
+            .forEach((c) => {
+              const res = calcularResumenCliente(c);
+              const marker = L.marker([c.lat, c.lng]).addTo(capaMarcadoresLeaflet);
+              marker.bindPopup(`
+                <div style="min-width:170px">
+                  <strong>${escaparHTML(c.nombre)}</strong><br/>
+                  <span style="font-size:11px">Zona: ${escaparHTML(c.zona || 'General')}</span><br/>
+                  <span style="font-size:11px">Saldo: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong></span>
+                </div>
+              `);
+              marker.on('click', () => {
+                const selBod = document.getElementById('selectBodegaMarcarMapa');
+                if (selBod) selBod.value = c.id;
+                actualizarEstadoVisualModoMapa();
+                actualizarPanelRutaUI(c);
+              });
+              bounds.push([c.lat, c.lng]);
+            });
+
+          setTimeout(() => {
+            if (mapaLeafletInstance) {
+              mapaLeafletInstance.invalidateSize();
+              if (bounds.length > 0 && !bodegaRutaSeleccionadaId) {
+                mapaLeafletInstance.fitBounds(bounds, { padding: [30, 30], maxZoom: 15 });
+              }
+            }
+          }, 140);
+        }
+      }
+
+      const listaEl = document.getElementById('listaPuntosGPS');
+      const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
+      const conUbicacion = estadoApp.clientes.filter((c) => {
+        if (zonaSel !== 'TODAS' && (c.zona || 'General') !== zonaSel) return false;
+        return Boolean(obtenerLinkUbicacionCliente(c));
+      });
+
+      if (listaEl && conUbicacion.length > 0) {
+        listaEl.innerHTML = conUbicacion.map((c) => {
+          const res = calcularResumenCliente(c);
+          const urlMaps = obtenerUrlGoogleMapsRuta(c, ubicacionUsuarioActual);
+          const tieneCoords = Number.isFinite(c.lat) && Number.isFinite(c.lng);
+          return `
+            <div class="bg-crema-50 rounded-2xl p-4 border border-tierra-200 flex flex-col justify-between gap-3">
+              <div class="min-w-0">
+                <div class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(c.nombre)}</div>
+                <div class="text-xs text-tierra-600 truncate">${escaparHTML(c.zona || 'General')} · ${escaparHTML(obtenerLinkUbicacionCliente(c))}</div>
+                <div class="text-[11px] font-bold mt-0.5 ${res.deudaPendiente > 0 ? 'text-terracota-700' : 'text-salvia-700'}">
+                  ${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  data-action="trazar-ruta-app"
+                  data-cliente-id="${escaparHTML(c.id)}"
+                  ${tieneCoords ? '' : 'disabled'}
+                  class="flex-1 py-2 px-2.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  Ruta en la app
+                </button>
+                <a
+                  href="${escaparHTML(urlMaps)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="flex-1 py-2 px-2.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold text-center"
+                >
+                  Google Maps
+                </a>
+                <button
+                  type="button"
+                  data-action="quitar-marca-mapa"
+                  data-cliente-id="${escaparHTML(c.id)}"
+                  class="py-2 px-2.5 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold transition cursor-pointer"
+                  title="Quitar marca de ubicación"
+                >
+                  Quitar
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    };
+
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-action]');
+      if (!trigger) return;
+      const action = trigger.getAttribute('data-action');
+      if (action === 'trazar-ruta-app') {
+        trazarRutaEnApp(trigger.getAttribute('data-cliente-id'));
+      } else if (action === 'limpiar-ruta-mapa') {
+        limpiarRutaEnMapa();
+      } else if (action === 'centrar-mi-ubicacion') {
+        centrarEnMiUbicacion(false);
+      }
+    });
+
   </script>
 </body>
 </html>
