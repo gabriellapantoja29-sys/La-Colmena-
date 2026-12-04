@@ -257,11 +257,11 @@
       }
     }
     .leaflet-container .leaflet-tile-pane img.leaflet-tile {
-      image-rendering: -webkit-optimize-contrast;
-      filter: contrast(1.06) saturate(1.08);
+      image-rendering: auto;
+      filter: none !important;
     }
-    html.dark-mode .leaflet-container .leaflet-tile-pane img.leaflet-tile {
-      filter: brightness(0.95) contrast(1.06) saturate(1.04);
+    .leaflet-container {
+      background: #EAE5DC;
     }
 
     html.dark-mode body {
@@ -3476,35 +3476,60 @@
         if (mapContainer) {
           if (!mapaLeafletInstance) {
             mapaLeafletInstance = L.map('mapaGeneralLeaflet', {
-              detectRetina: true
-            }).setView([10.2469, -67.5958], 13);
-            const capaOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-              attribution: '&copy; OpenStreetMap contributors',
-              maxZoom: 19
-            });
+              preferCanvas: false,
+              zoomControl: true
+            }).setView([10.2469, -67.5958], 14);
 
             const capaEsriCalles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
               attribution: 'Tiles &copy; Esri',
-              maxZoom: 19
+              maxZoom: 19,
+              updateWhenIdle: false,
+              keepBuffer: 4
+            });
+
+            const capaOSM = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+              attribution: '&copy; OpenStreetMap contributors',
+              maxZoom: 19,
+              updateWhenIdle: false,
+              keepBuffer: 4
             });
 
             const capaEsriSatelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
               attribution: 'Tiles &copy; Esri',
-              maxZoom: 19
+              maxZoom: 19,
+              updateWhenIdle: false,
+              keepBuffer: 4
             });
 
-            const capaEsriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-              attribution: 'Tiles &copy; Esri',
-              maxZoom: 19
+            const capaGoogleCalles = L.tileLayer('https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+              attribution: 'Map data &copy; Google',
+              maxZoom: 20,
+              updateWhenIdle: false,
+              keepBuffer: 4
             });
 
-            capaEsriCalles.addTo(mapaLeafletInstance);
+            const capaGoogleHibrido = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+              attribution: 'Map data &copy; Google',
+              maxZoom: 20,
+              updateWhenIdle: false,
+              keepBuffer: 4
+            });
+
+            capaGoogleCalles.addTo(mapaLeafletInstance);
+            capaGoogleCalles.on('tileerror', () => {
+              if (!mapaLeafletInstance.hasLayer(capaEsriCalles)) {
+                mapaLeafletInstance.removeLayer(capaGoogleCalles);
+                capaEsriCalles.addTo(mapaLeafletInstance);
+              }
+            });
+
             L.control.layers(
               {
-                'Calles Detalladas (Esri)': capaEsriCalles,
+                'Calles Nítidas (Google)': capaGoogleCalles,
+                'Híbrido Satélite + Calles': capaGoogleHibrido,
+                'Calles Esri': capaEsriCalles,
                 'Calles OSM': capaOSM,
-                'Satélite (Esri)': capaEsriSatelite,
-                'Relieve / Calles (Topo)': capaEsriTopo
+                'Satélite (Esri)': capaEsriSatelite
               },
               {},
               { position: 'topright', collapsed: true }
