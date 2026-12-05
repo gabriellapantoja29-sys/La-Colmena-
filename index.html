@@ -4383,7 +4383,7 @@ const semanasExpandidasStock = new Set();
               zoomControl: true
             }).setView([10.2469, -67.5958], 14);
 
-            const capaEsriCalles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+                        const capaEsriCalles = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
               attribution: 'Tiles &copy; Esri',
               maxZoom: 19,
               updateWhenIdle: false,
@@ -4418,9 +4418,192 @@ const semanasExpandidasStock = new Set();
               keepBuffer: 4
             });
 
+            const COLMENA_OFFLINE_CACHE = 'colmena-map-tiles-v1';
+            function guardarMosaicoOffline(claveUrl, blob) {
+              try {
+                if (!blob || !blob.size) return;
+                if ('caches' in window) {
+                  caches.open(COLMENA_OFFLINE_CACHE).then((cache) => {
+                    cache.put(new Request(claveUrl), new Response(blob.slice(0, blob.size, blob.type || 'image/png'))).catch(() => {});
+                  }).catch(() => {});
+                }
+                if ('indexedDB' in window) {
+                  const req = indexedDB.open('ColmenaMapaOfflineDB', 1);
+                  req.onupgradeneeded = (ev) => {
+                    const db = ev.target.result;
+                    if (!db.objectStoreNames.contains('tiles')) {
+                      db.createObjectStore('tiles', { keyPath: 'key' });
+                    }
+                  };
+                  req.onsuccess = (ev) => {
+                    const db = ev.target.result;
+                    const tx = db.transaction('tiles', 'readwrite');
+                    tx.objectStore('tiles').put({ key: claveUrl, blob: blob, ts: Date.now() });
+                  };
+                }
+              } catch (_) {}
+            }
+
+            function leerMosaicoOffline(claveUrl) {
+              return new Promise((resolve) => {
+                let resuelto = false;
+                const terminar = (val) => {
+                  if (!resuelto) {
+                    resuelto = true;
+                    resolve(val || null);
+                  }
+                };
+                if ('caches' in window) {
+                  caches.open(COLMENA_OFFLINE_CACHE).then((cache) => cache.match(new Request(claveUrl))).then((resp) => {
+                    if (resp && resp.ok) {
+                      resp.blob().then((b) => terminar(b)).catch(() => {});
+                    }
+                  }).catch(() => {});
+                }
+                if ('indexedDB' in window) {
+                  try {
+                    const req = indexedDB.open('ColmenaMapaOfflineDB', 1);
+                    req.onupgradeneeded = (ev) => {
+                      const db = ev.target.result;
+                      if (!db.objectStoreNames.contains('tiles')) {
+                        db.createObjectStore('tiles', { keyPath: 'key' });
+                      }
+                    };
+                    req.onsuccess = (ev) => {
+                      const db = ev.target.result;
+                      const tx = db.transaction('tiles', 'readonly');
+                      const getReq = tx.objectStore('tiles').get(claveUrl);
+                      getReq.onsuccess = () => {
+                        if (getReq.result && getReq.result.blob) {
+                          terminar(getReq.result.blob);
+                        } else {
+                          setTimeout(() => terminar(null), 120);
+                        }
+                      };
+                      getReq.onerror = () => terminar(null);
+                    };
+                    req.onerror = () => terminar(null);
+                  } catch (_) {
+                    terminar(null);
+                  }
+                } else {
+                  terminar(null);
+                }
+              });
+            }
+
+            const CapaSinInternetGuardado = L.GridLayer.extend({
+              createTile: function (coords, done) {
+                const tile = document.createElement('img');
+                tile.alt = '';
+                tile.setAttribute('role', 'presentation');
+                const z = coords.z;
+                const x = coords.x;
+                const y = coords.y;
+                const s = ['a', 'b', 'c'][Math.abs(x + y) % 3];
+                const candidatos = [
+                  `https://mt1.google.com/vt/lyrs=m&x=${x}&y=${y}&z=${z}`,
+                  `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`,
+                  `https://${s}.tile.openstreetmap.org/${z}/${x}/${y}.png`,
+                  `https://mt1.google.com/vt/lyrs=y&x=${x}&y=${y}&z=${z}`,
+                  `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`
+                ];
+
+                const claveBase = `colmena-tile://${z}/${x}/${y}`;
+                leerMosaicoOffline(claveBase).then((blobGuardado) => {
+                  if (blobGuardado) {
+                    const objUrl = URL.createObjectURL(blobGuardado);
+                    tile.onload = () => {
+                      URL.revokeObjectURL(objUrl);
+                      done(null, tile);
+                    };
+                    tile.onerror = () => {
+                      URL.revokeObjectURL(objUrl);
+                      done(null, tile);
+                    };
+                    tile.src = objUrl;
+                    return;
+                  }
+
+                  if (!navigator.onLine) {
+                    done(null, tile);
+                    return;
+                  }
+
+                  let idx = 0;
+                  const intentarRed = () => {
+                    if (idx >= candidatos.length) {
+                      done(null, tile);
+                      return;
+                    }
+                    const urlActual = candidatos[idx++];
+                    fetch(urlActual, { mode: 'cors' })
+                      .then((res) => {
+                        if (!res.ok) throw new Error('tile-http');
+                        return res.blob();
+                      })
+                      .then((blob) => {
+                        if (blob && blob.size > 0) {
+                          guardarMosaicoOffline(claveBase, blob);
+                          const objUrl = URL.createObjectURL(blob);
+                          tile.onload = () => {
+                            URL.revokeObjectURL(objUrl);
+                            done(null, tile);
+                          };
+                          tile.onerror = () => {
+                            URL.revokeObjectURL(objUrl);
+                            done(null, tile);
+                          };
+                          tile.src = objUrl;
+                        } else {
+                          intentarRed();
+                        }
+                      })
+                      .catch(() => {
+                        intentarRed();
+                      });
+                  };
+                  intentarRed();
+                });
+
+                return tile;
+              }
+            });
+
+            const capaSinInternet = new CapaSinInternetGuardado({
+              maxZoom: 20,
+              updateWhenIdle: false,
+              keepBuffer: 4
+            });
+
+            const envolverGuardadoAutomatico = (capaBase, etiqueta) => {
+              capaBase.on('tileload', (ev) => {
+                try {
+                  const coords = ev.coords;
+                  const imgEl = ev.tile;
+                  if (!coords || !imgEl || !imgEl.src) return;
+                  const claveBase = `colmena-tile://${coords.z}/${coords.x}/${coords.y}`;
+                  fetch(imgEl.src, { mode: 'cors' })
+                    .then((r) => (r.ok ? r.blob() : null))
+                    .then((b) => {
+                      if (b && b.size > 0) guardarMosaicoOffline(claveBase, b);
+                    })
+                    .catch(() => {});
+                } catch (_) {}
+              });
+            };
+            envolverGuardadoAutomatico(capaEsriCalles, 'esri-calles');
+            envolverGuardadoAutomatico(capaOSM, 'osm');
+            envolverGuardadoAutomatico(capaEsriSatelite, 'esri-sat');
+            envolverGuardadoAutomatico(capaGoogleCalles, 'google-calles');
+            envolverGuardadoAutomatico(capaGoogleHibrido, 'google-hibrido');
+
             capaGoogleCalles.addTo(mapaLeafletInstance);
             capaGoogleCalles.on('tileerror', () => {
-              if (!mapaLeafletInstance.hasLayer(capaEsriCalles)) {
+              if (!navigator.onLine && !mapaLeafletInstance.hasLayer(capaSinInternet)) {
+                mapaLeafletInstance.removeLayer(capaGoogleCalles);
+                capaSinInternet.addTo(mapaLeafletInstance);
+              } else if (!mapaLeafletInstance.hasLayer(capaEsriCalles)) {
                 mapaLeafletInstance.removeLayer(capaGoogleCalles);
                 capaEsriCalles.addTo(mapaLeafletInstance);
               }
@@ -4432,7 +4615,8 @@ const semanasExpandidasStock = new Set();
                 'Híbrido Satélite + Calles': capaGoogleHibrido,
                 'Calles Esri': capaEsriCalles,
                 'Calles OSM': capaOSM,
-                'Satélite (Esri)': capaEsriSatelite
+                'Satélite (Esri)': capaEsriSatelite,
+                'Sin internet (Guardado)': capaSinInternet
               },
               {},
               { position: 'topright', collapsed: true }
