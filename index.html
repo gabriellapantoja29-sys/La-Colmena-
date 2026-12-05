@@ -1469,18 +1469,25 @@
           <div id="resumenInventarioSemanalCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
-        <!-- Resumen de Ventas por Semana y por Mes -->
+        <!-- Resumen Simplificado de Ventas por Semana y por Mes -->
         <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm sm:text-base font-extrabold text-tierra-900">
-                Vendido en la Semana y en el Mes
+                Vendido por Semana y por Mes
               </h3>
               <p id="subtituloVentasPeriodoStock" class="text-[11px] text-tierra-600">
-                Unidades y montos vendidos en los últimos 7 días (o semana activa) y en el mes actual.
+                Elige la semana o el mes, toca la flecha para ver los productos y borra registros que ya no necesites.
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-1.5">
+              <select
+                id="filtroSemanaStock"
+                class="rounded-xl border border-tierra-200 bg-white px-2.5 py-1.5 text-xs font-bold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                title="Seleccionar semana"
+              >
+                <option value="TODAS">Todas las semanas</option>
+              </select>
               <input
                 type="month"
                 id="filtroMesStock"
@@ -1492,14 +1499,14 @@
                 data-action="mes-actual-stock"
                 class="px-2.5 py-1.5 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold transition cursor-pointer"
               >
-                Mes actual
+                Actual
               </button>
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div class="rounded-2xl bg-crema-100 border border-tierra-200 p-3">
-              <div class="text-[10px] font-bold uppercase tracking-wide text-tierra-600">Vendido en la Semana</div>
+              <div class="text-[10px] font-bold uppercase tracking-wide text-tierra-600">Vendido en la Semana elegida</div>
               <div id="kpiStockVendSemanaMonto" class="text-base sm:text-lg font-extrabold text-tierra-900 mt-0.5">$0.00</div>
               <div id="kpiStockVendSemanaUnid" class="text-[11px] text-tierra-700 font-semibold mt-0.5">0 unidades vendidas</div>
             </div>
@@ -3495,18 +3502,58 @@
         return;
       }
 
-function obtenerMesActualYYYYMM() {
+const semanasExpandidasStock = new Set();
+    let semanaInicializadaStock = false;
+
+    function obtenerMesActualYYYYMM() {
       const d = new Date();
       const pad = (n) => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
     }
 
-    function obtenerFechaHaceDiasYYYYMMDD(diasAtras) {
-      const d = new Date();
-      d.setHours(0, 0, 0, 0);
-      d.setDate(d.getDate() - Math.max(0, Number(diasAtras) || 0));
+    function obtenerClaveSemanaLunesYYYYMMDD(fechaYYYYMMDD) {
+      if (!fechaYYYYMMDD || fechaYYYYMMDD.length < 10) return '';
+      const parts = fechaYYYYMMDD.split('-').map(Number);
+      if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return '';
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      const diaSemana = d.getDay(); // 0=Dom, 1=Lun ... 6=Sab
+      const diffALunes = diaSemana === 0 ? -6 : 1 - diaSemana;
+      d.setDate(d.getDate() + diffALunes);
       const pad = (n) => String(n).padStart(2, '0');
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function sumarDiasYYYYMMDD(fechaYYYYMMDD, dias) {
+      if (!fechaYYYYMMDD || fechaYYYYMMDD.length < 10) return fechaYYYYMMDD || '';
+      const parts = fechaYYYYMMDD.split('-').map(Number);
+      if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return fechaYYYYMMDD;
+      const d = new Date(parts[0], parts[1] - 1, parts[2]);
+      d.setDate(d.getDate() + Number(dias || 0));
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function formatearRangoSemanaCorto(lunesYYYYMMDD) {
+      if (!lunesYYYYMMDD) return 'Semana';
+      const fin = sumarDiasYYYYMMDD(lunesYYYYMMDD, 6);
+      return `Sem ${formatearFechaLegible(lunesYYYYMMDD).slice(0, 5)}–${formatearFechaLegible(fin).slice(0, 5)}`;
+    }
+
+    async function eliminarRegistroVentaStock(clienteId, ventaId) {
+      if (!clienteId || !ventaId) return;
+      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
+      if (!cli || !Array.isArray(cli.ventas)) return;
+      const ventaObj = cli.ventas.find((v) => v.id === ventaId);
+      if (!ventaObj) return;
+
+      const confirmar = window.confirm(
+        `¿Eliminar este registro de venta de "${cli.nombre}" (${ventaObj.fecha || 'sin fecha'})? Esto también lo quitará del historial de la bodega.`
+      );
+      if (!confirmar) return;
+
+      cli.ventas = cli.ventas.filter((v) => v.id !== ventaId);
+      registrarBitacoraCliente(cli, `Eliminó registro de venta (${ventaObj.fecha || 'sin fecha'}) desde Stock`);
+      await persistirCambios('Registro de venta eliminado.');
     }
 
     function renderVentasSemanaYMesEnStock() {
@@ -3517,6 +3564,7 @@ function obtenerMesActualYYYYMM() {
       const tablaBox = document.getElementById('tablaVentasSemanaMesStock');
       const subEl = document.getElementById('subtituloVentasPeriodoStock');
       const inpMes = document.getElementById('filtroMesStock');
+      const selSem = document.getElementById('filtroSemanaStock');
       if (!tablaBox) return;
 
       const mesSeleccionado = (inpMes && inpMes.value) ? inpMes.value.trim() : obtenerMesActualYYYYMM();
@@ -3524,67 +3572,112 @@ function obtenerMesActualYYYYMM() {
         inpMes.value = mesSeleccionado;
       }
 
-      const invFecha = (estadoApp.inventarioSemanal && estadoApp.inventarioSemanal.fechaInicio) ? estadoApp.inventarioSemanal.fechaInicio.trim() : '';
-      const hace7Dias = obtenerFechaHaceDiasYYYYMMDD(6);
-      const inicioSemana = invFecha && invFecha > hace7Dias ? invFecha : hace7Dias;
-
-      if (subEl) {
-        subEl.textContent = `Semana desde ${formatearFechaLegible(inicioSemana)} · Mes consultado: ${mesSeleccionado}.`;
-      }
-
-      const porProducto = new Map();
-      const asegurarFila = (pid, nombre) => {
-        const key = pid || ('nom:' + String(nombre || '').trim().toLowerCase());
-        if (!porProducto.has(key)) {
-          porProducto.set(key, {
-            key,
-            nombre: nombre || 'Producto',
-            semUnid: 0,
-            semMonto: 0,
-            mesUnid: 0,
-            mesMonto: 0
-          });
-        }
-        return porProducto.get(key);
-      };
-
-      (estadoApp.productos || []).forEach((p) => {
-        asegurarFila(p.id, p.nombre);
-      });
-
-      let totalSemUnid = 0;
-      let totalSemMonto = 0;
+      // Recolectar todas las ventas agrupadas por semana (lunes YYYY-MM-DD)
+      const semanasMap = new Map();
       let totalMesUnid = 0;
       let totalMesMonto = 0;
 
       (estadoApp.clientes || []).forEach((c) => {
         (c.ventas || []).forEach((v) => {
           const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
-          const mesVenta = dia ? dia.slice(0, 7) : '';
-          const enSemana = Boolean(dia && dia >= inicioSemana);
-          const enMes = Boolean(mesVenta && mesVenta === mesSeleccionado);
-          if (!enSemana && !enMes) return;
+          if (!dia) return;
+          const mesVenta = dia.slice(0, 7);
+          const semKey = obtenerClaveSemanaLunesYYYYMMDD(dia) || dia;
+
+          if (!semanasMap.has(semKey)) {
+            semanasMap.set(semKey, {
+              semKey,
+              etiqueta: formatearRangoSemanaCorto(semKey),
+              totalUnid: 0,
+              totalMonto: 0,
+              registros: [],
+              productosMap: new Map()
+            });
+          }
+          const semObj = semanasMap.get(semKey);
+
+          let ventaUnid = 0;
+          let ventaMonto = 0;
+          const prodResumenVenta = [];
 
           (v.items || []).forEach((it) => {
             const cant = Math.max(0, Number(it.cantidad) || 0);
             const precio = Math.max(0, Number(it.precioUnitario) || 0);
             const sub = cant * precio;
-            const fila = asegurarFila(it.productoId, it.nombre);
+            ventaUnid += cant;
+            ventaMonto += sub;
 
-            if (enSemana) {
-              fila.semUnid += cant;
-              fila.semMonto += sub;
-              totalSemUnid += cant;
-              totalSemMonto += sub;
-            }
-            if (enMes) {
-              fila.mesUnid += cant;
-              fila.mesMonto += sub;
+            if (mesVenta === mesSeleccionado) {
               totalMesUnid += cant;
               totalMesMonto += sub;
             }
+
+            const pKey = it.productoId || ('nom:' + String(it.nombre || '').trim().toLowerCase());
+            if (!semObj.productosMap.has(pKey)) {
+              semObj.productosMap.set(pKey, {
+                nombre: it.nombre || 'Producto',
+                unidades: 0,
+                monto: 0
+              });
+            }
+            const pEntry = semObj.productosMap.get(pKey);
+            pEntry.unidades += cant;
+            pEntry.monto += sub;
+
+            prodResumenVenta.push(`${it.nombre || 'Producto'} ×${cant}`);
+          });
+
+          semObj.totalUnid += ventaUnid;
+          semObj.totalMonto += ventaMonto;
+          semObj.registros.push({
+            clienteId: c.id,
+            clienteNombre: c.nombre || 'Cliente',
+            ventaId: v.id,
+            fecha: v.fecha || dia,
+            nota: v.nota || '',
+            resumenProductos: prodResumenVenta.join(', '),
+            unidades: ventaUnid,
+            monto: ventaMonto
           });
         });
+      });
+
+      const semanasOrdenadas = Array.from(semanasMap.values()).sort((a, b) => b.semKey.localeCompare(a.semKey));
+      const semanaActualKey = obtenerClaveSemanaLunesYYYYMMDD(obtenerFechaHoyLocalYYYYMMDD());
+
+      if (selSem) {
+        const valorPrevio = selSem.value;
+        selSem.innerHTML =
+          '<option value="TODAS">Todas las semanas (' + semanasOrdenadas.length + ')</option>' +
+          semanasOrdenadas.map((s) => {
+            const esActual = s.semKey === semanaActualKey ? ' (Actual)' : '';
+            return `<option value="${escaparHTML(s.semKey)}">${escaparHTML(s.etiqueta + esActual)}</option>`;
+          }).join('');
+
+        if (!semanaInicializadaStock) {
+          semanaInicializadaStock = true;
+          if (semanasOrdenadas.some((s) => s.semKey === semanaActualKey)) {
+            selSem.value = semanaActualKey;
+          } else if (semanasOrdenadas.length > 0) {
+            selSem.value = semanasOrdenadas[0].semKey;
+          } else {
+            selSem.value = 'TODAS';
+          }
+        } else if (valorPrevio && Array.from(selSem.options).some((o) => o.value === valorPrevio)) {
+          selSem.value = valorPrevio;
+        }
+      }
+
+      const semanaSeleccionada = (selSem && selSem.value) ? selSem.value : 'TODAS';
+      const semanasMostradas = semanaSeleccionada === 'TODAS'
+        ? semanasOrdenadas
+        : semanasOrdenadas.filter((s) => s.semKey === semanaSeleccionada);
+
+      let totalSemUnid = 0;
+      let totalSemMonto = 0;
+      semanasMostradas.forEach((s) => {
+        totalSemUnid += s.totalUnid;
+        totalSemMonto += s.totalMonto;
       });
 
       if (elSemMonto) elSemMonto.textContent = formatearMoneda(totalSemMonto);
@@ -3592,37 +3685,99 @@ function obtenerMesActualYYYYMM() {
       if (elMesMonto) elMesMonto.textContent = formatearMoneda(totalMesMonto);
       if (elMesUnid) elMesUnid.textContent = `${totalMesUnid} ${totalMesUnid === 1 ? 'unidad vendida' : 'unidades vendidas'}`;
 
-      const filasOrdenadas = Array.from(porProducto.values())
-        .filter((f) => f.semUnid > 0 || f.mesUnid > 0)
-        .sort((a, b) => (b.mesMonto + b.semMonto) - (a.mesMonto + a.semMonto));
+      if (subEl) {
+        const txtSem = semanaSeleccionada === 'TODAS'
+          ? 'Todas las semanas'
+          : formatearRangoSemanaCorto(semanaSeleccionada);
+        subEl.textContent = `${txtSem} · Mes: ${mesSeleccionado}. Toca la flecha para ver productos y eliminar registros antiguos.`;
+      }
 
-      if (filasOrdenadas.length === 0) {
+      if (semanasMostradas.length === 0) {
         tablaBox.innerHTML = `
           <div class="rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-center text-xs text-tierra-600">
-            No hay ventas registradas para la semana o el mes seleccionado.
+            No hay ventas registradas para la semana seleccionada.
           </div>
         `;
         return;
       }
 
-      tablaBox.innerHTML = filasOrdenadas.map((f) => `
-        <div class="rounded-2xl bg-white border border-tierra-200 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div class="font-extrabold text-xs sm:text-sm text-tierra-900 truncate">
-            ${escaparHTML(f.nombre)}
+      tablaBox.innerHTML = semanasMostradas.map((sem) => {
+        const expandida = semanasExpandidasStock.has(sem.semKey) || semanaSeleccionada !== 'TODAS';
+        const productosArr = Array.from(sem.productosMap.values()).sort((a, b) => b.monto - a.monto);
+
+        return `
+          <div class="rounded-2xl bg-white border border-tierra-200 overflow-hidden">
+            <button
+              type="button"
+              data-action="toggle-semana-stock"
+              data-semana-key="${escaparHTML(sem.semKey)}"
+              class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-crema-100/70 transition cursor-pointer"
+            >
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-6 h-6 rounded-lg bg-crema-200 text-tierra-900 text-xs font-extrabold flex items-center justify-center shrink-0">
+                  ${expandida ? '▾' : '▸'}
+                </span>
+                <span class="font-extrabold text-xs sm:text-sm text-tierra-900 truncate">
+                  ${escaparHTML(sem.etiqueta)}
+                </span>
+              </div>
+              <div class="flex items-center gap-2 text-[11px] shrink-0">
+                <span class="font-bold text-tierra-700">${sem.totalUnid} und</span>
+                <span class="px-2.5 py-0.5 rounded-full bg-salvia-100 text-salvia-700 font-extrabold">
+                  ${formatearMoneda(sem.totalMonto)}
+                </span>
+              </div>
+            </button>
+
+            ${expandida ? `
+              <div class="px-3.5 pb-3 pt-1 border-t border-crema-200 space-y-2.5 bg-crema-50/60">
+                <div class="space-y-1">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wide text-tierra-600">
+                    Productos vendidos en esta semana
+                  </div>
+                  ${productosArr.map((pr) => `
+                    <div class="flex items-center justify-between gap-2 text-xs rounded-xl bg-white border border-tierra-200 px-3 py-1.5">
+                      <span class="font-bold text-tierra-900 truncate">${escaparHTML(pr.nombre)}</span>
+                      <span class="font-extrabold text-tierra-800 shrink-0">${pr.unidades} und · ${formatearMoneda(pr.monto)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+
+                <div class="space-y-1">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wide text-tierra-600">
+                    Registros de la semana (puedes eliminar los que ya no necesites)
+                  </div>
+                  ${sem.registros.map((reg) => `
+                    <div class="flex items-center justify-between gap-2 text-[11px] rounded-xl bg-crema-100 border border-tierra-200 px-3 py-1.5">
+                      <div class="min-w-0">
+                        <div class="font-bold text-tierra-900 truncate">
+                          ${escaparHTML(reg.clienteNombre)} · <span class="font-semibold text-tierra-600">${escaparHTML(reg.fecha)}</span>
+                        </div>
+                        <div class="text-tierra-700 truncate">
+                          ${escaparHTML(reg.resumenProductos)} (${formatearMoneda(reg.monto)})
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        data-action="eliminar-registro-stock"
+                        data-cliente-id="${escaparHTML(reg.clienteId)}"
+                        data-venta-id="${escaparHTML(reg.ventaId)}"
+                        class="px-2.5 py-1 rounded-lg bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-[11px] font-extrabold transition cursor-pointer shrink-0"
+                        title="Eliminar este registro"
+                      >
+                        Eliminar
+                      </button>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
           </div>
-          <div class="flex flex-wrap items-center gap-2 text-[11px] shrink-0">
-            <span class="px-2.5 py-1 rounded-xl bg-crema-100 border border-tierra-200 font-bold text-tierra-800">
-              Semana: <strong>${f.semUnid}</strong> und · <strong>${formatearMoneda(f.semMonto)}</strong>
-            </span>
-            <span class="px-2.5 py-1 rounded-xl bg-salvia-100/70 border border-salvia-500/25 font-bold text-salvia-700">
-              Mes: <strong>${f.mesUnid}</strong> und · <strong>${formatearMoneda(f.mesMonto)}</strong>
-            </span>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
-            cardsBox.innerHTML = info.resumen.map((item) => {
+                cardsBox.innerHTML = info.resumen.map((item) => {
         const agotado = item.inicial > 0 && item.restante <= 0;
         const bajo = item.inicial > 0 && item.restante > 0 && item.restante <= Math.max(2, Math.ceil(item.inicial * 0.2));
         const sinCarga = item.inicial === 0 && item.vendido === 0;
@@ -4802,6 +4957,24 @@ function obtenerMesActualYYYYMM() {
           renderVentasSemanaYMesEnStock();
           break;
         }
+        case 'toggle-semana-stock': {
+          const semKey = trigger.getAttribute('data-semana-key') || '';
+          if (semKey) {
+            if (semanasExpandidasStock.has(semKey)) {
+              semanasExpandidasStock.delete(semKey);
+            } else {
+              semanasExpandidasStock.add(semKey);
+            }
+            renderVentasSemanaYMesEnStock();
+          }
+          break;
+        }
+        case 'eliminar-registro-stock':
+          eliminarRegistroVentaStock(
+            trigger.getAttribute('data-cliente-id'),
+            trigger.getAttribute('data-venta-id')
+          );
+          break;
         case 'toggle-modo-marcar-mapa':
           modoMarcarEnMapa = !modoMarcarEnMapa;
           actualizarEstadoVisualModoMapa();
@@ -4872,6 +5045,8 @@ function obtenerMesActualYYYYMM() {
         if (inp) inp.value = val;
         renderVentasPorFecha();
       } else if (target.id === 'filtroMesStock') {
+        renderVentasSemanaYMesEnStock();
+      } else if (target.id === 'filtroSemanaStock') {
         renderVentasSemanaYMesEnStock();
       } else if (target.id === 'selectBodegaMarcarMapa') {
         actualizarEstadoVisualModoMapa();
