@@ -3421,7 +3421,10 @@
         if (!cli) {
           ayuda.textContent = 'Crea o selecciona una bodega para marcar su ubicación directamente en el mapa.';
         } else if (modoMarcarEnMapa) {
-          ayuda.textContent = `Modo marcar activo: toca en el mapa donde queda "${cli.nombre}" para guardar su ubicación.`;
+          const yaFijada = (Number.isFinite(cli.lat) && Number.isFinite(cli.lng)) || Boolean(obtenerLinkUbicacionCliente(cli));
+          ayuda.textContent = yaFijada
+            ? `"${cli.nombre}" ya tiene su ubicación fijada (pedirá confirmación si intentas moverla).`
+            : `Modo marcar activo: toca en el mapa donde queda "${cli.nombre}" para fijar su ubicación.`;
         } else {
           ayuda.textContent = `Modo navegar activo (tocar el mapa no cambia pines). Seleccionada: "${cli.nombre}".`;
         }
@@ -3437,6 +3440,15 @@
       if (idx === -1) {
         mostrarToast('Bodega no encontrada.', 'error');
         return;
+      }
+
+      const cliExistente = estadoApp.clientes[idx];
+      const yaTieneMarcaFija = (Number.isFinite(cliExistente.lat) && Number.isFinite(cliExistente.lng)) || Boolean(obtenerLinkUbicacionCliente(cliExistente));
+      if (yaTieneMarcaFija) {
+        const confirmarCambio = window.confirm(`La bodega "${cliExistente.nombre}" ya tiene una ubicación fijada en el mapa. ¿Seguro que deseas moverla a este nuevo punto?`);
+        if (!confirmarCambio) {
+          return;
+        }
       }
 
       const latNum = Number(Number(lat).toFixed(6));
@@ -3466,14 +3478,22 @@
         mostrarToast('Bodega no encontrada.', 'error');
         return;
       }
+      const cliTarget = estadoApp.clientes[idx];
+      const confirmarQuitar = window.confirm(`¿Eliminar el pin y la ubicación fijada de "${cliTarget.nombre}"?`);
+      if (!confirmarQuitar) {
+        return;
+      }
       estadoApp.clientes[idx] = {
-        ...estadoApp.clientes[idx],
+        ...cliTarget,
         lat: null,
         lng: null,
         linkUbicacion: ''
       };
+      if (bodegaRutaSeleccionadaId === targetId) {
+        limpiarRutaEnMapa();
+      }
       registrarBitacoraCliente(estadoApp.clientes[idx], 'Quitó la marca de ubicación del mapa');
-      await persistirCambios(`Marca quitada para "${estadoApp.clientes[idx].nombre}".`);
+      await persistirCambios(`Pin eliminado para "${estadoApp.clientes[idx].nombre}".`);
     }
 
     function marcarBodegaSeleccionadaConGPS() {
@@ -4597,10 +4617,20 @@
               const res = calcularResumenCliente(c);
               const marker = L.marker([c.lat, c.lng]).addTo(capaMarcadoresLeaflet);
               marker.bindPopup(`
-                <div style="min-width:170px">
+                <div style="min-width:185px">
                   <strong>${escaparHTML(c.nombre)}</strong><br/>
                   <span style="font-size:11px">Zona: ${escaparHTML(c.zona || 'General')}</span><br/>
                   <span style="font-size:11px">Saldo: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong></span>
+                  <div style="margin-top:8px;padding-top:6px;border-top:1px solid #E9D9CE;">
+                    <button
+                      type="button"
+                      data-action="quitar-marca-mapa"
+                      data-cliente-id="${escaparHTML(c.id)}"
+                      style="width:100%;padding:5px 8px;border-radius:8px;background:#FCECE8;color:#9E3E26;border:1px solid rgba(212,96,67,0.35);font-size:11px;font-weight:800;cursor:pointer;"
+                    >
+                      Eliminar pin
+                    </button>
+                  </div>
                 </div>
               `);
               marker.on('click', () => {
