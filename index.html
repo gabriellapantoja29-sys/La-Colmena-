@@ -346,38 +346,14 @@
       color: #B59989 !important;
     }
     html.dark-mode #tablaVentasSemanaMesStock > div {
-      background-color: #1F130E !important;
-      border-color: #54372A !important;
-    }
-    html.dark-mode #tablaVentasSemanaMesStock button[data-action="toggle-semana-stock"] {
-      background-color: #2D1C14 !important;
-      color: #FFFDF9 !important;
-    }
-    html.dark-mode #tablaVentasSemanaMesStock button[data-action="toggle-semana-stock"] span {
-      color: #FFFDF9 !important;
+      background-color: #211510 !important;
+      border-color: #4A3025 !important;
     }
     html.dark-mode #tablaVentasSemanaMesStock .bg-crema-50\/60 {
-      background-color: #170E0A !important;
-      border-color: #462D22 !important;
+      background-color: #1A100C !important;
     }
-    html.dark-mode #tablaVentasSemanaMesStock .bg-white {
-      background-color: #261710 !important;
-      border-color: #54372A !important;
-      color: #FFFDF9 !important;
-    }
-    html.dark-mode #tablaVentasSemanaMesStock .bg-crema-100 {
-      background-color: #2E1D15 !important;
-      border-color: #54372A !important;
-      color: #F6EDE6 !important;
-    }
-    html.dark-mode #tablaVentasSemanaMesStock .bg-crema-200 {
-      background-color: #422A1F !important;
-      color: #FFFDF9 !important;
-    }
-    html.dark-mode #resumenInventarioSemanalCards .bg-white {
-      background-color: #261710 !important;
-      border-color: #54372A !important;
-      color: #FFFDF9 !important;
+    html.dark-mode #tablaVentasSemanaMesStock [data-action="toggle-semana-stock"]:hover {
+      background-color: #2C1C15 !important;
     }
   </style>
 
@@ -1565,7 +1541,7 @@
             Historial de Modificaciones
           </h2>
           <p class="text-xs text-tierra-600">
-            Registro centralizado de quién realizó cada cambio y qué acción hizo en las bodegas.
+            Registro centralizado de quién realizó cada cambio y qué acción hizo en las bodegas (los registros se eliminan automáticamente cada 7 días).
           </p>
         </div>
 
@@ -1983,6 +1959,7 @@
           return;
         }
         estadoApp = normalizarEstado(JSON.parse(rawStr));
+        depurarHistorialAntiguo7Dias(true);
       } catch (e) {
         estadoApp = crearEstadoInicialLimpio();
       }
@@ -2455,8 +2432,50 @@
       await inicializarFirebaseSiHayConfig(cfg);
     }
 
+    function parsearFechaBitacoraMs(fechaStr) {
+      if (!fechaStr || typeof fechaStr !== 'string') return NaN;
+      const limpia = fechaStr.trim();
+      const match = limpia.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2}))?)?/);
+      if (match) {
+        const y = Number(match[1]);
+        const m = Number(match[2]) - 1;
+        const d = Number(match[3]);
+        const hh = Number(match[4] || 0);
+        const mm = Number(match[5] || 0);
+        const ss = Number(match[6] || 0);
+        const dt = new Date(y, m, d, hh, mm, ss);
+        return dt.getTime();
+      }
+      const parsed = Date.parse(limpia);
+      return Number.isFinite(parsed) ? parsed : NaN;
+    }
+
+    function depurarHistorialAntiguo7Dias(guardarSiCambio = false) {
+      const limiteMs = Date.now() - (7 * 24 * 60 * 60 * 1000);
+      let huboEliminados = false;
+
+      (estadoApp.clientes || []).forEach((c) => {
+        if (!Array.isArray(c.bitacora) || c.bitacora.length === 0) return;
+        const antes = c.bitacora.length;
+        c.bitacora = c.bitacora.filter((b) => {
+          const ts = parsearFechaBitacoraMs(b && b.fecha);
+          if (!Number.isFinite(ts)) return true;
+          return ts >= limiteMs;
+        });
+        if (c.bitacora.length < antes) {
+          huboEliminados = true;
+        }
+      });
+
+      if (huboEliminados && guardarSiCambio) {
+        guardarEstadoLocal();
+      }
+      return huboEliminados;
+    }
+
     function registrarBitacoraCliente(cliente, detalle) {
       if (!cliente) return;
+      depurarHistorialAntiguo7Dias(false);
       const actor = usuarioActual?.email || 'Modo Local';
       const ahora = obtenerFechaHoraActual();
       cliente.actualizadoPor = actor;
@@ -2469,8 +2488,8 @@
         fecha: ahora,
         detalle: String(detalle || 'Actualización')
       });
-      if (cliente.bitacora.length > 30) {
-        cliente.bitacora = cliente.bitacora.slice(0, 30);
+      if (cliente.bitacora.length > 50) {
+        cliente.bitacora = cliente.bitacora.slice(0, 50);
       }
     }
 
@@ -3536,60 +3555,7 @@
         return;
       }
 
-                cardsBox.innerHTML = info.resumen.map((item) => {
-        const agotado = item.inicial > 0 && item.restante <= 0;
-        const bajo = item.inicial > 0 && item.restante > 0 && item.restante <= Math.max(2, Math.ceil(item.inicial * 0.2));
-        const sinCarga = item.inicial === 0 && item.vendido === 0;
-
-        let badgeClass = 'bg-salvia-100 text-salvia-700 border-salvia-500/30';
-        let estadoTxt = `Quedan ${item.restante}`;
-        if (sinCarga) {
-          badgeClass = 'bg-crema-200 text-tierra-700 border-tierra-200';
-          estadoTxt = 'Sin carga';
-        } else if (item.restante < 0) {
-          badgeClass = 'bg-terracota-100 text-terracota-700 border-terracota-500/35';
-          estadoTxt = `Faltan ${Math.abs(item.restante)}`;
-        } else if (agotado) {
-          badgeClass = 'bg-terracota-100 text-terracota-700 border-terracota-500/35';
-          estadoTxt = 'Agotado (0)';
-        } else if (bajo) {
-          badgeClass = 'bg-miel-100 text-miel-600 border-miel-600/30';
-          estadoTxt = `Quedan ${item.restante} (bajo)`;
-        }
-
-        return `
-          <div class="rounded-2xl bg-white border border-tierra-200 p-3 flex flex-col justify-between gap-2">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-xs sm:text-sm font-extrabold text-tierra-900 truncate">${escaparHTML(item.nombre)}</div>
-                <div class="text-[11px] text-tierra-600">${formatearMoneda(item.precio)} c/u</div>
-              </div>
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 ${badgeClass}">
-                ${escaparHTML(estadoTxt)}
-              </span>
-            </div>
-
-            <div class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-crema-200 text-center">
-              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
-                <div class="text-[9px] font-bold uppercase text-tierra-600">Llevan</div>
-                <div class="text-xs font-extrabold text-tierra-900">${item.inicial}</div>
-              </div>
-              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
-                <div class="text-[9px] font-bold uppercase text-tierra-600">Vendido</div>
-                <div class="text-xs font-extrabold text-terracota-700">${item.vendido}</div>
-              </div>
-              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
-                <div class="text-[9px] font-bold uppercase text-tierra-600">Queda</div>
-                <div class="text-xs font-extrabold ${item.restante > 0 ? 'text-salvia-700' : 'text-terracota-700'}">${item.restante}</div>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join('');
-      renderVentasSemanaYMesEnStock();
-    }
-
-    const semanasExpandidasStock = new Set();
+const semanasExpandidasStock = new Set();
     let semanaInicializadaStock = false;
 
     function obtenerMesActualYYYYMM() {
@@ -3626,42 +3592,6 @@
       return `Sem ${formatearFechaLegible(lunesYYYYMMDD).slice(0, 5)}–${formatearFechaLegible(fin).slice(0, 5)}`;
     }
 
-            const UN_DIA_MS_STOCK = 24 * 60 * 60 * 1000;
-    const SIETE_DIAS_MS_STOCK = 7 * UN_DIA_MS_STOCK;
-
-    function parsearTimestampVentaStock(fechaStr) {
-      if (!fechaStr || typeof fechaStr !== 'string') return null;
-      const limpia = fechaStr.trim().replace(' ', 'T');
-      const d = new Date(limpia);
-      if (Number.isFinite(d.getTime())) return d.getTime();
-      const soloDia = obtenerFechaSoloYYYYMMDD(fechaStr);
-      if (soloDia && soloDia.length === 10) {
-        const parts = soloDia.split('-').map(Number);
-        if (parts.length === 3 && parts.every((n) => Number.isFinite(n))) {
-          return new Date(parts[0], parts[1] - 1, parts[2], 23, 59, 59).getTime();
-        }
-      }
-      return null;
-    }
-
-    function purgarVentasMayoresAUnaSemanaStock() {
-      const ahora = Date.now();
-      let huboCambios = false;
-      (estadoApp.clientes || []).forEach((c) => {
-        if (!Array.isArray(c.ventas) || c.ventas.length === 0) return;
-        const antes = c.ventas.length;
-        c.ventas = c.ventas.filter((v) => {
-          const ts = parsearTimestampVentaStock(v.fecha);
-          if (ts === null) return true;
-          return (ahora - ts) < SIETE_DIAS_MS_STOCK;
-        });
-        if (c.ventas.length !== antes) huboCambios = true;
-      });
-      if (huboCambios) {
-        guardarEstadoLocal();
-      }
-    }
-
     async function eliminarRegistroVentaStock(clienteId, ventaId) {
       if (!clienteId || !ventaId) return;
       const cli = estadoApp.clientes.find((c) => c.id === clienteId);
@@ -3679,7 +3609,53 @@
       await persistirCambios('Registro de venta eliminado.');
     }
 
-function renderVentasSemanaYMesEnStock() {
+    async function eliminarRegistroSemanalStock(semKey) {
+      if (!semKey) return;
+      const etiqueta = formatearRangoSemanaCorto(semKey);
+      let ventasEnSemana = 0;
+
+      (estadoApp.clientes || []).forEach((c) => {
+        (c.ventas || []).forEach((v) => {
+          const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
+          if (!dia) return;
+          const vSemKey = obtenerClaveSemanaLunesYYYYMMDD(dia) || dia;
+          if (vSemKey === semKey) ventasEnSemana += 1;
+        });
+      });
+
+      if (ventasEnSemana === 0) {
+        mostrarToast('No hay registros en esa semana para eliminar.', 'info');
+        return;
+      }
+
+      const confirmar = window.confirm(
+        `¿Eliminar todo el registro semanal de "${etiqueta}" (${ventasEnSemana} ${ventasEnSemana === 1 ? 'venta' : 'ventas'})? Esta acción también eliminará esas ventas del historial de las bodegas.`
+      );
+      if (!confirmar) return;
+
+      (estadoApp.clientes || []).forEach((c) => {
+        if (!Array.isArray(c.ventas)) return;
+        const antes = c.ventas.length;
+        c.ventas = c.ventas.filter((v) => {
+          const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
+          if (!dia) return true;
+          const vSemKey = obtenerClaveSemanaLunesYYYYMMDD(dia) || dia;
+          return vSemKey !== semKey;
+        });
+        if (c.ventas.length < antes) {
+          registrarBitacoraCliente(c, `Eliminó el registro semanal completo (${etiqueta}) desde Stock`);
+        }
+      });
+
+      semanasExpandidasStock.delete(semKey);
+      const selSem = document.getElementById('filtroSemanaStock');
+      if (selSem && selSem.value === semKey) {
+        selSem.value = 'TODAS';
+      }
+      await persistirCambios(`Registro semanal "${etiqueta}" eliminado.`);
+    }
+
+    function renderVentasSemanaYMesEnStock() {
       const elSemMonto = document.getElementById('kpiStockVendSemanaMonto');
       const elSemUnid = document.getElementById('kpiStockVendSemanaUnid');
       const elMesMonto = document.getElementById('kpiStockVendMesMonto');
@@ -3812,7 +3788,7 @@ function renderVentasSemanaYMesEnStock() {
         const txtSem = semanaSeleccionada === 'TODAS'
           ? 'Todas las semanas'
           : formatearRangoSemanaCorto(semanaSeleccionada);
-        subEl.textContent = `${txtSem} · Mes: ${mesSeleccionado}. Toca la semana o la flecha para ver los productos y eliminar registros si deseas.`;
+        subEl.textContent = `${txtSem} · Mes: ${mesSeleccionado}. Toca la flecha para ver productos y eliminar registros antiguos.`;
       }
 
       if (semanasMostradas.length === 0) {
@@ -3825,32 +3801,43 @@ function renderVentasSemanaYMesEnStock() {
       }
 
       tablaBox.innerHTML = semanasMostradas.map((sem) => {
-        const expandida = semanasExpandidasStock.has(sem.semKey) || semanaSeleccionada !== 'TODAS';
+        const expandida = semanasExpandidasStock.has(sem.semKey);
         const productosArr = Array.from(sem.productosMap.values()).sort((a, b) => b.monto - a.monto);
 
         return `
           <div class="rounded-2xl bg-white border border-tierra-200 overflow-hidden">
-            <button
-              type="button"
-              data-action="toggle-semana-stock"
-              data-semana-key="${escaparHTML(sem.semKey)}"
-              class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-crema-100/70 transition cursor-pointer"
-            >
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="w-6 h-6 rounded-lg bg-crema-200 text-tierra-900 text-xs font-extrabold flex items-center justify-center shrink-0">
-                  ${expandida ? '▾' : '▸'}
-                </span>
-                <span class="font-extrabold text-xs sm:text-sm text-tierra-900 truncate">
-                  ${escaparHTML(sem.etiqueta)}
-                </span>
-              </div>
-              <div class="flex items-center gap-2 text-[11px] shrink-0">
-                <span class="font-bold text-tierra-700">${sem.totalUnid} und</span>
-                <span class="px-2.5 py-0.5 rounded-full bg-salvia-100 text-salvia-700 font-extrabold">
-                  ${formatearMoneda(sem.totalMonto)}
-                </span>
-              </div>
-            </button>
+            <div class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                data-action="toggle-semana-stock"
+                data-semana-key="${escaparHTML(sem.semKey)}"
+                class="flex-1 flex items-center justify-between gap-2 text-left hover:bg-crema-100/70 rounded-xl px-1.5 py-1 transition cursor-pointer min-w-0"
+              >
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-6 h-6 rounded-lg bg-crema-200 text-tierra-900 text-xs font-extrabold flex items-center justify-center shrink-0">
+                    ${expandida ? '▾' : '▸'}
+                  </span>
+                  <span class="font-extrabold text-xs sm:text-sm text-tierra-900 truncate">
+                    ${escaparHTML(sem.etiqueta)}
+                  </span>
+                </div>
+                <div class="flex items-center gap-2 text-[11px] shrink-0">
+                  <span class="font-bold text-tierra-700">${sem.totalUnid} und</span>
+                  <span class="px-2.5 py-0.5 rounded-full bg-salvia-100 text-salvia-700 font-extrabold">
+                    ${formatearMoneda(sem.totalMonto)}
+                  </span>
+                </div>
+              </button>
+              <button
+                type="button"
+                data-action="eliminar-semana-stock"
+                data-semana-key="${escaparHTML(sem.semKey)}"
+                class="px-2.5 py-1.5 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-[11px] font-extrabold border border-terracota-500/30 transition cursor-pointer shrink-0"
+                title="Eliminar registro semanal completo"
+              >
+                Eliminar semana
+              </button>
+            </div>
 
             ${expandida ? `
               <div class="px-3.5 pb-3 pt-1 border-t border-crema-200 space-y-2.5 bg-crema-50/60">
@@ -3868,7 +3855,7 @@ function renderVentasSemanaYMesEnStock() {
 
                 <div class="space-y-1">
                   <div class="text-[10px] font-extrabold uppercase tracking-wide text-tierra-600">
-                    Registros de la semana
+                    Registros de la semana (puedes eliminar los que ya no necesites)
                   </div>
                   ${sem.registros.map((reg) => `
                     <div class="flex items-center justify-between gap-2 text-[11px] rounded-xl bg-crema-100 border border-tierra-200 px-3 py-1.5">
@@ -3900,6 +3887,58 @@ function renderVentasSemanaYMesEnStock() {
       }).join('');
     }
 
+                cardsBox.innerHTML = info.resumen.map((item) => {
+        const agotado = item.inicial > 0 && item.restante <= 0;
+        const bajo = item.inicial > 0 && item.restante > 0 && item.restante <= Math.max(2, Math.ceil(item.inicial * 0.2));
+        const sinCarga = item.inicial === 0 && item.vendido === 0;
+
+        let badgeClass = 'bg-salvia-100 text-salvia-700 border-salvia-500/30';
+        let estadoTxt = `Quedan ${item.restante}`;
+        if (sinCarga) {
+          badgeClass = 'bg-crema-200 text-tierra-700 border-tierra-200';
+          estadoTxt = 'Sin carga';
+        } else if (item.restante < 0) {
+          badgeClass = 'bg-terracota-100 text-terracota-700 border-terracota-500/35';
+          estadoTxt = `Faltan ${Math.abs(item.restante)}`;
+        } else if (agotado) {
+          badgeClass = 'bg-terracota-100 text-terracota-700 border-terracota-500/35';
+          estadoTxt = 'Agotado (0)';
+        } else if (bajo) {
+          badgeClass = 'bg-miel-100 text-miel-600 border-miel-600/30';
+          estadoTxt = `Quedan ${item.restante} (bajo)`;
+        }
+
+        return `
+          <div class="rounded-2xl bg-white border border-tierra-200 p-3 flex flex-col justify-between gap-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold text-tierra-900 truncate">${escaparHTML(item.nombre)}</div>
+                <div class="text-[11px] text-tierra-600">${formatearMoneda(item.precio)} c/u</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 ${badgeClass}">
+                ${escaparHTML(estadoTxt)}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-crema-200 text-center">
+              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
+                <div class="text-[9px] font-bold uppercase text-tierra-600">Llevan</div>
+                <div class="text-xs font-extrabold text-tierra-900">${item.inicial}</div>
+              </div>
+              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
+                <div class="text-[9px] font-bold uppercase text-tierra-600">Vendido</div>
+                <div class="text-xs font-extrabold text-terracota-700">${item.vendido}</div>
+              </div>
+              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
+                <div class="text-[9px] font-bold uppercase text-tierra-600">Queda</div>
+                <div class="text-xs font-extrabold ${item.restante > 0 ? 'text-salvia-700' : 'text-terracota-700'}">${item.restante}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+      renderVentasSemanaYMesEnStock();
+    }
 
     function abrirEditorInventarioSemanal(forzarAbrir = null) {
       const box = document.getElementById('contenedorEditorInventario');
@@ -4802,41 +4841,10 @@ function renderVentasSemanaYMesEnStock() {
       evento.target.value = '';
     }
 
-    function parsearFechaHistorialMs(fechaStr) {
-      if (!fechaStr || typeof fechaStr !== 'string') return null;
-      const limpia = fechaStr.trim().replace(' ', 'T');
-      const d = new Date(limpia);
-      if (Number.isFinite(d.getTime())) return d.getTime();
-      const match = fechaStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (match) {
-        return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0).getTime();
-      }
-      return null;
-    }
-
-    function purgarHistorialMayorA7Dias() {
-      const ahora = Date.now();
-      const limiteMs = 7 * 24 * 60 * 60 * 1000;
-      let cambio = false;
-      (estadoApp.clientes || []).forEach((c) => {
-        if (!Array.isArray(c.bitacora) || c.bitacora.length === 0) return;
-        const antes = c.bitacora.length;
-        c.bitacora = c.bitacora.filter((b) => {
-          const ts = parsearFechaHistorialMs(b.fecha || c.actualizadoEn || '');
-          if (ts === null) return true;
-          return (ahora - ts) < limiteMs;
-        });
-        if (c.bitacora.length !== antes) cambio = true;
-      });
-      if (cambio) {
-        guardarEstadoLocal();
-      }
-    }
-
     function renderHistorialModificaciones() {
       const cont = document.getElementById('contenedorHistorialModificaciones');
       if (!cont) return;
-      purgarHistorialMayorA7Dias();
+      depurarHistorialAntiguo7Dias(true);
 
       const eventos = [];
       estadoApp.clientes.forEach((c) => {
@@ -5077,6 +5085,9 @@ function renderVentasSemanaYMesEnStock() {
             trigger.getAttribute('data-cliente-id'),
             trigger.getAttribute('data-venta-id')
           );
+          break;
+        case 'eliminar-semana-stock':
+          eliminarRegistroSemanalStock(trigger.getAttribute('data-semana-key'));
           break;
         case 'toggle-modo-marcar-mapa':
           modoMarcarEnMapa = !modoMarcarEnMapa;
