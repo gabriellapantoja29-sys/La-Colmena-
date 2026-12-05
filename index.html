@@ -4216,6 +4216,83 @@ const semanasExpandidasStock = new Set();
       }).join('');
     }
 
+    async function ubicarBodegaAutomaticamenteEnMapa(cli) {
+      if (!cli) return;
+      let latNum = Number.isFinite(cli.lat) ? Number(cli.lat) : parseFloat(cli.lat);
+      let lngNum = Number.isFinite(cli.lng) ? Number(cli.lng) : parseFloat(cli.lng);
+
+      const linkGuardado = obtenerLinkUbicacionCliente(cli);
+      if ((!Number.isFinite(latNum) || !Number.isFinite(lngNum)) && linkGuardado) {
+        const coordsLink = extraerCoordenadasDeLink(linkGuardado);
+        if (coordsLink) {
+          latNum = coordsLink.lat;
+          lngNum = coordsLink.lng;
+        }
+      }
+
+      if ((!Number.isFinite(latNum) || !Number.isFinite(lngNum)) && (cli.direccion || cli.zona)) {
+        const coordsDir = await geocodificarDireccionSiEsPosible(cli.direccion, cli.zona);
+        if (coordsDir) {
+          latNum = coordsDir.lat;
+          lngNum = coordsDir.lng;
+          cli.lat = Number(latNum.toFixed(6));
+          cli.lng = Number(lngNum.toFixed(6));
+          if (!cli.linkUbicacion) {
+            cli.linkUbicacion = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cli.lat + ',' + cli.lng)}`;
+          }
+          guardarEstadoLocal();
+          if (capaMarcadoresLeaflet && typeof L !== 'undefined' && mapaLeafletInstance) {
+            const res = calcularResumenCliente(cli);
+            const marker = L.marker([cli.lat, cli.lng]).addTo(capaMarcadoresLeaflet);
+            marker.bindPopup(`
+              <div style="min-width:195px">
+                <strong>${escaparHTML(cli.nombre)}</strong><br/>
+                <span style="font-size:11px">Zona: ${escaparHTML(cli.zona || 'General')}</span><br/>
+                <span style="font-size:11px">Saldo: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong></span>
+                <div style="margin-top:8px;padding-top:6px;border-top:1px solid #E9D9CE;display:flex;gap:6px;align-items:center;">
+                  <button
+                    type="button"
+                    data-action="marcar-ruta-pin"
+                    data-cliente-id="${escaparHTML(cli.id)}"
+                    style="flex:1;padding:6px 8px;border-radius:8px;background:#287D5A;color:#FFFFFF;font-size:11px;font-weight:800;cursor:pointer;"
+                  >
+                    Marcar ruta
+                  </button>
+                  <button
+                    type="button"
+                    data-action="quitar-marca-mapa"
+                    data-cliente-id="${escaparHTML(cli.id)}"
+                    title="Eliminar pin"
+                    aria-label="Eliminar pin"
+                    style="padding:6px 8px;border-radius:8px;background:#FCECE8;color:#9E3E26;border:1px solid rgba(212,96,67,0.35);font-size:12px;font-weight:800;cursor:pointer;line-height:1;"
+                  >
+                    🗑️
+                  </button>
+                </div>
+              </div>
+            `);
+          }
+        }
+      }
+
+      if (Number.isFinite(latNum) && Number.isFinite(lngNum)) {
+        if (mapaLeafletInstance) {
+          const zoomObjetivo = Math.max(mapaLeafletInstance.getZoom(), 16);
+          mapaLeafletInstance.setView([latNum, lngNum], zoomObjetivo);
+          mapaLeafletInstance.invalidateSize();
+        }
+        actualizarPanelRutaUI(cli);
+      } else {
+        const referencia = [cli.direccion, cli.zona].filter(Boolean).join(' · ');
+        const ayuda = document.getElementById('ayudaMarcadoMapa');
+        if (ayuda) {
+          ayuda.textContent = referencia
+            ? `"${cli.nombre}" tiene dirección (${referencia}) pero aún no tiene pin en el mapa. Toca en el mapa o usa "Fijar en centro (+)" para ubicarla.`
+            : `"${cli.nombre}" no tiene ubicación guardada aún. Toca en el mapa o usa "Fijar en centro (+)" para marcarla.`;
+        }
+      }
+    }
+
     function poblarSelectorBodegasMapa(clientesVisibles) {
       const sel = document.getElementById('selectBodegaMarcarMapa');
       if (!sel) return;
@@ -5349,8 +5426,8 @@ const semanasExpandidasStock = new Set();
       } else if (target.id === 'selectBodegaMarcarMapa') {
         actualizarEstadoVisualModoMapa();
         const cli = estadoApp.clientes.find((c) => c.id === target.value);
-        if (cli && Number.isFinite(cli.lat) && Number.isFinite(cli.lng) && mapaLeafletInstance) {
-          mapaLeafletInstance.setView([cli.lat, cli.lng], Math.max(mapaLeafletInstance.getZoom(), 15));
+        if (cli && typeof ubicarBodegaAutomaticamenteEnMapa === 'function') {
+          ubicarBodegaAutomaticamenteEnMapa(cli);
         }
       }
     });
