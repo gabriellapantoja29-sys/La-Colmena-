@@ -3662,8 +3662,24 @@
       }
     }
 
+    async function eliminarRegistroVentaStock(clienteId, ventaId) {
+      if (!clienteId || !ventaId) return;
+      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
+      if (!cli || !Array.isArray(cli.ventas)) return;
+      const ventaObj = cli.ventas.find((v) => v.id === ventaId);
+      if (!ventaObj) return;
+
+      const confirmar = window.confirm(
+        `¿Eliminar este registro de venta de "${cli.nombre}" (${ventaObj.fecha || 'sin fecha'})? Esto también lo quitará del historial de la bodega.`
+      );
+      if (!confirmar) return;
+
+      cli.ventas = cli.ventas.filter((v) => v.id !== ventaId);
+      registrarBitacoraCliente(cli, `Eliminó registro de venta (${ventaObj.fecha || 'sin fecha'}) desde Stock`);
+      await persistirCambios('Registro de venta eliminado.');
+    }
+
 function renderVentasSemanaYMesEnStock() {
-      purgarVentasMayoresAUnaSemanaStock();
       const elSemMonto = document.getElementById('kpiStockVendSemanaMonto');
       const elSemUnid = document.getElementById('kpiStockVendSemanaUnid');
       const elMesMonto = document.getElementById('kpiStockVendMesMonto');
@@ -3796,7 +3812,7 @@ function renderVentasSemanaYMesEnStock() {
         const txtSem = semanaSeleccionada === 'TODAS'
           ? 'Todas las semanas'
           : formatearRangoSemanaCorto(semanaSeleccionada);
-        subEl.textContent = `${txtSem} · Mes: ${mesSeleccionado}. Toca la fecha o la flechita para ver los productos (limpieza automática cada 7 días).`;
+        subEl.textContent = `${txtSem} · Mes: ${mesSeleccionado}. Toca la semana o la flecha para ver los productos y eliminar registros si deseas.`;
       }
 
       if (semanasMostradas.length === 0) {
@@ -3852,7 +3868,7 @@ function renderVentasSemanaYMesEnStock() {
 
                 <div class="space-y-1">
                   <div class="text-[10px] font-extrabold uppercase tracking-wide text-tierra-600">
-                    Registros de la semana (limpieza automática cada 1 semana)
+                    Registros de la semana
                   </div>
                   ${sem.registros.map((reg) => `
                     <div class="flex items-center justify-between gap-2 text-[11px] rounded-xl bg-crema-100 border border-tierra-200 px-3 py-1.5">
@@ -3864,7 +3880,16 @@ function renderVentasSemanaYMesEnStock() {
                           ${escaparHTML(reg.resumenProductos)} (${formatearMoneda(reg.monto)})
                         </div>
                       </div>
-                      
+                      <button
+                        type="button"
+                        data-action="eliminar-registro-stock"
+                        data-cliente-id="${escaparHTML(reg.clienteId)}"
+                        data-venta-id="${escaparHTML(reg.ventaId)}"
+                        class="px-2.5 py-1 rounded-lg bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-[11px] font-extrabold transition cursor-pointer shrink-0"
+                        title="Eliminar este registro"
+                      >
+                        Eliminar
+                      </button>
                     </div>
                   `).join('')}
                 </div>
@@ -4777,9 +4802,41 @@ function renderVentasSemanaYMesEnStock() {
       evento.target.value = '';
     }
 
+    function parsearFechaHistorialMs(fechaStr) {
+      if (!fechaStr || typeof fechaStr !== 'string') return null;
+      const limpia = fechaStr.trim().replace(' ', 'T');
+      const d = new Date(limpia);
+      if (Number.isFinite(d.getTime())) return d.getTime();
+      const match = fechaStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (match) {
+        return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12, 0, 0).getTime();
+      }
+      return null;
+    }
+
+    function purgarHistorialMayorA7Dias() {
+      const ahora = Date.now();
+      const limiteMs = 7 * 24 * 60 * 60 * 1000;
+      let cambio = false;
+      (estadoApp.clientes || []).forEach((c) => {
+        if (!Array.isArray(c.bitacora) || c.bitacora.length === 0) return;
+        const antes = c.bitacora.length;
+        c.bitacora = c.bitacora.filter((b) => {
+          const ts = parsearFechaHistorialMs(b.fecha || c.actualizadoEn || '');
+          if (ts === null) return true;
+          return (ahora - ts) < limiteMs;
+        });
+        if (c.bitacora.length !== antes) cambio = true;
+      });
+      if (cambio) {
+        guardarEstadoLocal();
+      }
+    }
+
     function renderHistorialModificaciones() {
       const cont = document.getElementById('contenedorHistorialModificaciones');
       if (!cont) return;
+      purgarHistorialMayorA7Dias();
 
       const eventos = [];
       estadoApp.clientes.forEach((c) => {
