@@ -1469,6 +1469,50 @@
           <div id="resumenInventarioSemanalCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
+        <!-- Resumen de Ventas por Semana y por Mes -->
+        <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-tierra-900">
+                Vendido en la Semana y en el Mes
+              </h3>
+              <p id="subtituloVentasPeriodoStock" class="text-[11px] text-tierra-600">
+                Unidades y montos vendidos en los últimos 7 días (o semana activa) y en el mes actual.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <input
+                type="month"
+                id="filtroMesStock"
+                class="rounded-xl border border-tierra-200 bg-white px-2.5 py-1.5 text-xs font-bold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                title="Mes a consultar"
+              />
+              <button
+                type="button"
+                data-action="mes-actual-stock"
+                class="px-2.5 py-1.5 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold transition cursor-pointer"
+              >
+                Mes actual
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="rounded-2xl bg-crema-100 border border-tierra-200 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wide text-tierra-600">Vendido en la Semana</div>
+              <div id="kpiStockVendSemanaMonto" class="text-base sm:text-lg font-extrabold text-tierra-900 mt-0.5">$0.00</div>
+              <div id="kpiStockVendSemanaUnid" class="text-[11px] text-tierra-700 font-semibold mt-0.5">0 unidades vendidas</div>
+            </div>
+            <div class="rounded-2xl bg-salvia-100/70 border border-salvia-500/30 p-3">
+              <div class="text-[10px] font-bold uppercase tracking-wide text-salvia-700">Vendido en el Mes</div>
+              <div id="kpiStockVendMesMonto" class="text-base sm:text-lg font-extrabold text-salvia-700 mt-0.5">$0.00</div>
+              <div id="kpiStockVendMesUnid" class="text-[11px] text-salvia-700 font-semibold mt-0.5">0 unidades vendidas</div>
+            </div>
+          </div>
+
+          <div id="tablaVentasSemanaMesStock" class="space-y-2"></div>
+        </div>
+
       </section>
 
       <!-- ===================================================================
@@ -3451,7 +3495,134 @@
         return;
       }
 
-      cardsBox.innerHTML = info.resumen.map((item) => {
+function obtenerMesActualYYYYMM() {
+      const d = new Date();
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+    }
+
+    function obtenerFechaHaceDiasYYYYMMDD(diasAtras) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - Math.max(0, Number(diasAtras) || 0));
+      const pad = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    }
+
+    function renderVentasSemanaYMesEnStock() {
+      const elSemMonto = document.getElementById('kpiStockVendSemanaMonto');
+      const elSemUnid = document.getElementById('kpiStockVendSemanaUnid');
+      const elMesMonto = document.getElementById('kpiStockVendMesMonto');
+      const elMesUnid = document.getElementById('kpiStockVendMesUnid');
+      const tablaBox = document.getElementById('tablaVentasSemanaMesStock');
+      const subEl = document.getElementById('subtituloVentasPeriodoStock');
+      const inpMes = document.getElementById('filtroMesStock');
+      if (!tablaBox) return;
+
+      const mesSeleccionado = (inpMes && inpMes.value) ? inpMes.value.trim() : obtenerMesActualYYYYMM();
+      if (inpMes && !inpMes.value) {
+        inpMes.value = mesSeleccionado;
+      }
+
+      const invFecha = (estadoApp.inventarioSemanal && estadoApp.inventarioSemanal.fechaInicio) ? estadoApp.inventarioSemanal.fechaInicio.trim() : '';
+      const hace7Dias = obtenerFechaHaceDiasYYYYMMDD(6);
+      const inicioSemana = invFecha && invFecha > hace7Dias ? invFecha : hace7Dias;
+
+      if (subEl) {
+        subEl.textContent = `Semana desde ${formatearFechaLegible(inicioSemana)} · Mes consultado: ${mesSeleccionado}.`;
+      }
+
+      const porProducto = new Map();
+      const asegurarFila = (pid, nombre) => {
+        const key = pid || ('nom:' + String(nombre || '').trim().toLowerCase());
+        if (!porProducto.has(key)) {
+          porProducto.set(key, {
+            key,
+            nombre: nombre || 'Producto',
+            semUnid: 0,
+            semMonto: 0,
+            mesUnid: 0,
+            mesMonto: 0
+          });
+        }
+        return porProducto.get(key);
+      };
+
+      (estadoApp.productos || []).forEach((p) => {
+        asegurarFila(p.id, p.nombre);
+      });
+
+      let totalSemUnid = 0;
+      let totalSemMonto = 0;
+      let totalMesUnid = 0;
+      let totalMesMonto = 0;
+
+      (estadoApp.clientes || []).forEach((c) => {
+        (c.ventas || []).forEach((v) => {
+          const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
+          const mesVenta = dia ? dia.slice(0, 7) : '';
+          const enSemana = Boolean(dia && dia >= inicioSemana);
+          const enMes = Boolean(mesVenta && mesVenta === mesSeleccionado);
+          if (!enSemana && !enMes) return;
+
+          (v.items || []).forEach((it) => {
+            const cant = Math.max(0, Number(it.cantidad) || 0);
+            const precio = Math.max(0, Number(it.precioUnitario) || 0);
+            const sub = cant * precio;
+            const fila = asegurarFila(it.productoId, it.nombre);
+
+            if (enSemana) {
+              fila.semUnid += cant;
+              fila.semMonto += sub;
+              totalSemUnid += cant;
+              totalSemMonto += sub;
+            }
+            if (enMes) {
+              fila.mesUnid += cant;
+              fila.mesMonto += sub;
+              totalMesUnid += cant;
+              totalMesMonto += sub;
+            }
+          });
+        });
+      });
+
+      if (elSemMonto) elSemMonto.textContent = formatearMoneda(totalSemMonto);
+      if (elSemUnid) elSemUnid.textContent = `${totalSemUnid} ${totalSemUnid === 1 ? 'unidad vendida' : 'unidades vendidas'}`;
+      if (elMesMonto) elMesMonto.textContent = formatearMoneda(totalMesMonto);
+      if (elMesUnid) elMesUnid.textContent = `${totalMesUnid} ${totalMesUnid === 1 ? 'unidad vendida' : 'unidades vendidas'}`;
+
+      const filasOrdenadas = Array.from(porProducto.values())
+        .filter((f) => f.semUnid > 0 || f.mesUnid > 0)
+        .sort((a, b) => (b.mesMonto + b.semMonto) - (a.mesMonto + a.semMonto));
+
+      if (filasOrdenadas.length === 0) {
+        tablaBox.innerHTML = `
+          <div class="rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-center text-xs text-tierra-600">
+            No hay ventas registradas para la semana o el mes seleccionado.
+          </div>
+        `;
+        return;
+      }
+
+      tablaBox.innerHTML = filasOrdenadas.map((f) => `
+        <div class="rounded-2xl bg-white border border-tierra-200 px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div class="font-extrabold text-xs sm:text-sm text-tierra-900 truncate">
+            ${escaparHTML(f.nombre)}
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] shrink-0">
+            <span class="px-2.5 py-1 rounded-xl bg-crema-100 border border-tierra-200 font-bold text-tierra-800">
+              Semana: <strong>${f.semUnid}</strong> und · <strong>${formatearMoneda(f.semMonto)}</strong>
+            </span>
+            <span class="px-2.5 py-1 rounded-xl bg-salvia-100/70 border border-salvia-500/25 font-bold text-salvia-700">
+              Mes: <strong>${f.mesUnid}</strong> und · <strong>${formatearMoneda(f.mesMonto)}</strong>
+            </span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+            cardsBox.innerHTML = info.resumen.map((item) => {
         const agotado = item.inicial > 0 && item.restante <= 0;
         const bajo = item.inicial > 0 && item.restante > 0 && item.restante <= Math.max(2, Math.ceil(item.inicial * 0.2));
         const sinCarga = item.inicial === 0 && item.vendido === 0;
@@ -3501,6 +3672,7 @@
           </div>
         `;
       }).join('');
+      renderVentasSemanaYMesEnStock();
     }
 
     function abrirEditorInventarioSemanal(forzarAbrir = null) {
@@ -4624,6 +4796,12 @@
         case 'reiniciar-inventario-semanal':
           reiniciarInventarioSemanal();
           break;
+        case 'mes-actual-stock': {
+          const inpMes = document.getElementById('filtroMesStock');
+          if (inpMes) inpMes.value = obtenerMesActualYYYYMM();
+          renderVentasSemanaYMesEnStock();
+          break;
+        }
         case 'toggle-modo-marcar-mapa':
           modoMarcarEnMapa = !modoMarcarEnMapa;
           actualizarEstadoVisualModoMapa();
@@ -4693,6 +4871,8 @@
         const inp = document.getElementById('filtroFechaExacta');
         if (inp) inp.value = val;
         renderVentasPorFecha();
+      } else if (target.id === 'filtroMesStock') {
+        renderVentasSemanaYMesEnStock();
       } else if (target.id === 'selectBodegaMarcarMapa') {
         actualizarEstadoVisualModoMapa();
         const cli = estadoApp.clientes.find((c) => c.id === target.value);
