@@ -1051,18 +1051,103 @@
       </section>
 
       <!-- ===================================================================
-           VISTA: VENTAS POR FECHA (CLIENTES VISITADOS Y PRODUCTOS VENDIDOS)
+           VISTA: VENTAS POR FECHA (CLIENTES VISITADOS, CARGA SEMANAL Y PRODUCTOS)
            =================================================================== -->
       <section id="vista-ventas-fecha" class="vista-seccion hidden space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
-              Ventas por Fecha
+              Ventas por Fecha e Inventario de Ruta
             </h2>
             <p class="text-xs text-tierra-600">
-              Consulta qué clientes/bodegas compraron cada día y qué productos llevaron.
+              Anota cuánto llevas de cada producto para la semana, descuéntalo automático al vender y revisa cada día.
             </p>
           </div>
+        </div>
+
+        <!-- Bloque de Carga / Inventario Semanal en Ruta -->
+        <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-tierra-900">
+                Inventario / Carga Semanal en Ruta
+              </h3>
+              <p id="subtituloInventarioSemanal" class="text-[11px] text-tierra-600">
+                Coloca con qué cantidad de cada producto arrancan la ruta esta semana y se descontará al vender.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-action="toggle-editor-inventario"
+                id="btnToggleEditorInventario"
+                class="px-3 py-2 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold transition cursor-pointer"
+              >
+                Cargar / Editar stock
+              </button>
+              <button
+                type="button"
+                data-action="reiniciar-inventario-semanal"
+                class="px-3 py-2 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold transition cursor-pointer"
+                title="Iniciar nueva semana en cero"
+              >
+                Nueva semana
+              </button>
+            </div>
+          </div>
+
+          <!-- Formulario desplegable para ingresar cantidades iniciales de la semana -->
+          <div id="contenedorEditorInventario" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 p-3.5 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+              <div>
+                <label for="inputFechaInicioSemana" class="block text-xs font-bold text-tierra-800 mb-1">
+                  Inicio de esta semana / carga *
+                </label>
+                <input
+                  type="date"
+                  id="inputFechaInicioSemana"
+                  class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+              <div>
+                <label for="inputNotaSemana" class="block text-xs font-bold text-tierra-800 mb-1">
+                  Nota o etiqueta de ruta (opcional)
+                </label>
+                <input
+                  type="text"
+                  id="inputNotaSemana"
+                  placeholder="Ej. Ruta Semana 1 - Villa de Cura"
+                  class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs sm:text-sm text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+            </div>
+
+            <div class="text-[11px] font-bold text-tierra-700">
+              Cantidad total que llevan para esta semana (las ventas desde la fecha de inicio se descuentan solas):
+            </div>
+
+            <div id="listaInputsInventarioSemanal" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                data-action="cancelar-editor-inventario"
+                class="px-3.5 py-2 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                data-action="guardar-inventario-semanal"
+                class="px-4 py-2 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs cursor-pointer"
+              >
+                Guardar carga semanal
+              </button>
+            </div>
+          </div>
+
+          <!-- Tarjetas en vivo con Inicial / Vendido / Queda de cada producto -->
+          <div id="resumenInventarioSemanalCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
         <!-- Selector de fecha y acceso rápido -->
@@ -1547,6 +1632,13 @@
         clientes: [],
         productos: [],
         ubicacionesUsuarios: {},
+        inventarioSemanal: {
+          fechaInicio: '',
+          nota: '',
+          cantidades: {},
+          actualizadoPor: '',
+          actualizadoEn: ''
+        },
         updatedAt: Date.now()
       };
     }
@@ -1750,6 +1842,22 @@
         }
       });
       limpio.ubicacionesUsuarios = ubNorm;
+
+      const invRaw = raw.inventarioSemanal && typeof raw.inventarioSemanal === 'object' ? raw.inventarioSemanal : {};
+      const cantNorm = {};
+      if (invRaw.cantidades && typeof invRaw.cantidades === 'object') {
+        Object.entries(invRaw.cantidades).forEach(([pid, val]) => {
+          const num = Math.max(0, Math.floor(Number(val) || 0));
+          if (pid && num > 0) cantNorm[String(pid)] = num;
+        });
+      }
+      limpio.inventarioSemanal = {
+        fechaInicio: String(invRaw.fechaInicio || ''),
+        nota: String(invRaw.nota || ''),
+        cantidades: cantNorm,
+        actualizadoPor: String(invRaw.actualizadoPor || ''),
+        actualizadoEn: String(invRaw.actualizadoEn || '')
+      };
 
       limpio.updatedAt = Number(raw.updatedAt) || Date.now();
       return limpio;
@@ -1959,6 +2067,7 @@
           clientes: estadoApp.clientes,
           productos: estadoApp.productos,
           ubicacionesUsuarios: estadoApp.ubicacionesUsuarios || {},
+          inventarioSemanal: estadoApp.inventarioSemanal || { fechaInicio: '', nota: '', cantidades: {}, actualizadoPor: '', actualizadoEn: '' },
           updatedAt: estadoApp.updatedAt
         }, { merge: true });
         const teniaPendiente = hayPendienteSync();
@@ -2876,7 +2985,15 @@
             : 'bg-white border-tierra-200'}">
             <div class="min-w-0">
               <div class="text-xs font-extrabold text-tierra-900 truncate">${escaparHTML(p.nombre)}</div>
-              <div class="text-[11px] font-bold text-tierra-600">${formatearMoneda(p.precio)}</div>
+              <div class="text-[11px] font-bold text-tierra-600">${formatearMoneda(p.precio)}${(() => {
+                const inv = estadoApp.inventarioSemanal;
+                if (!inv || !inv.fechaInicio || !inv.cantidades || !inv.cantidades[p.id]) return '';
+                const infoInv = calcularEstadoInventarioSemanal();
+                const r = infoInv.resumen.find((x) => x.productoId === p.id);
+                if (!r) return '';
+                const restTrasEstaVenta = r.restante - cant;
+                return ` · <span class="${restTrasEstaVenta > 0 ? 'text-salvia-700' : 'text-terracota-700'}">Quedan ${restTrasEstaVenta}</span>`;
+              })()}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button
@@ -3176,7 +3293,262 @@
       return `${partes[2]}/${partes[1]}/${partes[0]}`;
     }
 
+    function calcularEstadoInventarioSemanal() {
+      const inv = estadoApp.inventarioSemanal && typeof estadoApp.inventarioSemanal === 'object'
+        ? estadoApp.inventarioSemanal
+        : { fechaInicio: '', nota: '', cantidades: {} };
+      const fechaInicio = (inv.fechaInicio || '').trim();
+      const cantidades = inv.cantidades || {};
+
+      const vendidosPorProdId = {};
+      const vendidosPorNombre = {};
+
+      if (fechaInicio) {
+        estadoApp.clientes.forEach((c) => {
+          (c.ventas || []).forEach((v) => {
+            const diaVenta = obtenerFechaSoloYYYYMMDD(v.fecha);
+            if (!diaVenta || diaVenta < fechaInicio) return;
+            (v.items || []).forEach((it) => {
+              const cant = Math.max(0, Number(it.cantidad) || 0);
+              if (it.productoId) {
+                vendidosPorProdId[it.productoId] = (vendidosPorProdId[it.productoId] || 0) + cant;
+              }
+              const nomKey = String(it.nombre || '').trim().toLowerCase();
+              if (nomKey) {
+                vendidosPorNombre[nomKey] = (vendidosPorNombre[nomKey] || 0) + cant;
+              }
+            });
+          });
+        });
+      }
+
+      const listaProductos = Array.isArray(estadoApp.productos) ? estadoApp.productos : [];
+      const resumen = listaProductos.map((p) => {
+        const inicial = Math.max(0, Number(cantidades[p.id]) || 0);
+        const nomKey = String(p.nombre || '').trim().toLowerCase();
+        const vendido = fechaInicio
+          ? (vendidosPorProdId[p.id] !== undefined ? vendidosPorProdId[p.id] : (vendidosPorNombre[nomKey] || 0))
+          : 0;
+        const restante = inicial - vendido;
+        return {
+          productoId: p.id,
+          nombre: p.nombre,
+          precio: Number(p.precio) || 0,
+          inicial,
+          vendido,
+          restante
+        };
+      });
+
+      return {
+        fechaInicio,
+        nota: inv.nota || '',
+        actualizadoPor: inv.actualizadoPor || '',
+        actualizadoEn: inv.actualizadoEn || '',
+        resumen
+      };
+    }
+
+    function renderInventarioSemanal() {
+      const cardsBox = document.getElementById('resumenInventarioSemanalCards');
+      const subEl = document.getElementById('subtituloInventarioSemanal');
+      const inputsBox = document.getElementById('listaInputsInventarioSemanal');
+      const inpFecha = document.getElementById('inputFechaInicioSemana');
+      const inpNota = document.getElementById('inputNotaSemana');
+      if (!cardsBox) return;
+
+      const info = calcularEstadoInventarioSemanal();
+      const tieneAlgunaCarga = Boolean(info.fechaInicio) && info.resumen.some((r) => r.inicial > 0 || r.vendido > 0);
+
+      if (subEl) {
+        if (info.fechaInicio) {
+          subEl.textContent = `Semana desde ${formatearFechaLegible(info.fechaInicio)}${info.nota ? ' · ' + info.nota : ''} · Descuento automático con cada venta.`;
+        } else {
+          subEl.textContent = 'Coloca con qué cantidad de cada producto arrancan la ruta esta semana y se descontará al vender.';
+        }
+      }
+
+      if (inputsBox) {
+        if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
+          inputsBox.innerHTML = `
+            <div class="sm:col-span-2 text-xs text-tierra-600 py-2">
+              Primero crea tus productos en la pestaña <strong>Productos</strong> para poder cargar cantidades semanales.
+            </div>
+          `;
+        } else {
+          const cants = (estadoApp.inventarioSemanal && estadoApp.inventarioSemanal.cantidades) || {};
+          inputsBox.innerHTML = estadoApp.productos.map((p) => {
+            const val = Math.max(0, Number(cants[p.id]) || 0);
+            return `
+              <div class="rounded-xl bg-white border border-tierra-200 px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-tierra-900 truncate">${escaparHTML(p.nombre)}</div>
+                  <div class="text-[10px] text-tierra-600">${formatearMoneda(p.precio)} c/u</div>
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  data-inv-prod-id="${escaparHTML(p.id)}"
+                  value="${val}"
+                  class="inp-inv-semanal w-20 rounded-xl border border-tierra-200 bg-crema-50 px-2.5 py-1.5 text-right text-xs sm:text-sm font-extrabold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      if (inpFecha && !inpFecha.value) {
+        inpFecha.value = info.fechaInicio || obtenerFechaHoyLocalYYYYMMDD();
+      }
+      if (inpNota && document.getElementById('contenedorEditorInventario')?.classList.contains('hidden')) {
+        inpNota.value = info.nota || '';
+      }
+
+      if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
+        cardsBox.innerHTML = `
+          <div class="sm:col-span-2 lg:col-span-3 rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-center text-xs text-tierra-600">
+            Agrega productos en la pestaña <strong>Productos</strong> y luego toca <strong>"Cargar / Editar stock"</strong> para llevar el control semanal.
+          </div>
+        `;
+        return;
+      }
+
+      if (!tieneAlgunaCarga) {
+        cardsBox.innerHTML = `
+          <div class="sm:col-span-2 lg:col-span-3 rounded-2xl bg-crema-100 border border-tierra-200 p-3.5 text-center text-xs text-tierra-700">
+            Aún no has cargado la existencia de esta semana. Toca <strong>"Cargar / Editar stock"</strong> arriba para anotar cuántas unidades llevas de cada producto.
+          </div>
+        `;
+        return;
+      }
+
+      cardsBox.innerHTML = info.resumen.map((item) => {
+        const agotado = item.inicial > 0 && item.restante <= 0;
+        const bajo = item.inicial > 0 && item.restante > 0 && item.restante <= Math.max(2, Math.ceil(item.inicial * 0.2));
+        const sinCarga = item.inicial === 0 && item.vendido === 0;
+
+        let badgeClass = 'bg-salvia-100 text-salvia-700 border-salvia-500/30';
+        let estadoTxt = `Quedan ${item.restante}`;
+        if (sinCarga) {
+          badgeClass = 'bg-crema-200 text-tierra-700 border-tierra-200';
+          estadoTxt = 'Sin carga';
+        } else if (item.restante < 0) {
+          badgeClass = 'bg-terracota-100 text-terracota-700 border-terracota-500/35';
+          estadoTxt = `Faltan ${Math.abs(item.restante)}`;
+        } else if (agotado) {
+          badgeClass = 'bg-terracota-100 text-terracota-700 border-terracota-500/35';
+          estadoTxt = 'Agotado (0)';
+        } else if (bajo) {
+          badgeClass = 'bg-miel-100 text-miel-600 border-miel-600/30';
+          estadoTxt = `Quedan ${item.restante} (bajo)`;
+        }
+
+        return `
+          <div class="rounded-2xl bg-white border border-tierra-200 p-3 flex flex-col justify-between gap-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold text-tierra-900 truncate">${escaparHTML(item.nombre)}</div>
+                <div class="text-[11px] text-tierra-600">${formatearMoneda(item.precio)} c/u</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold border shrink-0 ${badgeClass}">
+                ${escaparHTML(estadoTxt)}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-1.5 pt-1.5 border-t border-crema-200 text-center">
+              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
+                <div class="text-[9px] font-bold uppercase text-tierra-600">Llevan</div>
+                <div class="text-xs font-extrabold text-tierra-900">${item.inicial}</div>
+              </div>
+              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
+                <div class="text-[9px] font-bold uppercase text-tierra-600">Vendido</div>
+                <div class="text-xs font-extrabold text-terracota-700">${item.vendido}</div>
+              </div>
+              <div class="rounded-xl bg-crema-100/80 py-1 px-1">
+                <div class="text-[9px] font-bold uppercase text-tierra-600">Queda</div>
+                <div class="text-xs font-extrabold ${item.restante > 0 ? 'text-salvia-700' : 'text-terracota-700'}">${item.restante}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function abrirEditorInventarioSemanal(forzarAbrir = null) {
+      const box = document.getElementById('contenedorEditorInventario');
+      const inpFecha = document.getElementById('inputFechaInicioSemana');
+      const inpNota = document.getElementById('inputNotaSemana');
+      if (!box) return;
+
+      const abrir = forzarAbrir !== null ? Boolean(forzarAbrir) : box.classList.contains('hidden');
+      if (abrir) {
+        const info = calcularEstadoInventarioSemanal();
+        if (inpFecha) inpFecha.value = info.fechaInicio || obtenerFechaHoyLocalYYYYMMDD();
+        if (inpNota) inpNota.value = info.nota || '';
+        renderInventarioSemanal();
+        box.classList.remove('hidden');
+      } else {
+        box.classList.add('hidden');
+      }
+    }
+
+    async function guardarInventarioSemanal() {
+      const inpFecha = document.getElementById('inputFechaInicioSemana');
+      const inpNota = document.getElementById('inputNotaSemana');
+      const fechaInicio = (inpFecha?.value || '').trim() || obtenerFechaHoyLocalYYYYMMDD();
+      const nota = (inpNota?.value || '').trim();
+
+      const nuevasCantidades = {};
+      document.querySelectorAll('.inp-inv-semanal').forEach((inp) => {
+        const pid = inp.getAttribute('data-inv-prod-id') || '';
+        const val = Math.max(0, Math.floor(Number(inp.value) || 0));
+        if (pid && val > 0) {
+          nuevasCantidades[pid] = val;
+        }
+      });
+
+      const actor = usuarioActual?.email || 'Modo Local';
+      const ahora = obtenerFechaHoraActual();
+
+      estadoApp.inventarioSemanal = {
+        fechaInicio,
+        nota,
+        cantidades: nuevasCantidades,
+        actualizadoPor: actor,
+        actualizadoEn: ahora
+      };
+
+      abrirEditorInventarioSemanal(false);
+      await persistirCambios(`Carga semanal guardada (desde ${formatearFechaLegible(fechaInicio)}).`);
+    }
+
+    async function reiniciarInventarioSemanal() {
+      const confirmar = window.confirm('¿Iniciar una nueva semana en cero? (Las ventas anteriores de los clientes NO se borran, solo se reinicia el contador de carga semanal a partir de hoy).');
+      if (!confirmar) return;
+
+      const hoy = obtenerFechaHoyLocalYYYYMMDD();
+      const actor = usuarioActual?.email || 'Modo Local';
+      estadoApp.inventarioSemanal = {
+        fechaInicio: hoy,
+        nota: '',
+        cantidades: {},
+        actualizadoPor: actor,
+        actualizadoEn: obtenerFechaHoraActual()
+      };
+
+      const inpFecha = document.getElementById('inputFechaInicioSemana');
+      const inpNota = document.getElementById('inputNotaSemana');
+      if (inpFecha) inpFecha.value = hoy;
+      if (inpNota) inpNota.value = '';
+
+      await persistirCambios('Nueva semana iniciada. Ahora ingresa las cantidades que llevan.');
+      abrirEditorInventarioSemanal(true);
+    }
+
     function renderVentasPorFecha(forzarFecha = undefined) {
+      renderInventarioSemanal();
       const contenedor = document.getElementById('contenedorVentasPorFecha');
       const inpFecha = document.getElementById('filtroFechaExacta');
       const selFecha = document.getElementById('filtroFechaRegistrada');
@@ -4209,6 +4581,18 @@
           break;
         case 'fecha-todas':
           renderVentasPorFecha('');
+          break;
+        case 'toggle-editor-inventario':
+          abrirEditorInventarioSemanal();
+          break;
+        case 'cancelar-editor-inventario':
+          abrirEditorInventarioSemanal(false);
+          break;
+        case 'guardar-inventario-semanal':
+          guardarInventarioSemanal();
+          break;
+        case 'reiniciar-inventario-semanal':
+          reiniciarInventarioSemanal();
           break;
         case 'toggle-modo-marcar-mapa':
           modoMarcarEnMapa = !modoMarcarEnMapa;
