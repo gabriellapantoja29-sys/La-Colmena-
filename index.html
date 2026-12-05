@@ -667,7 +667,7 @@
       </div>
 
       <!-- PESTAÑAS DE NAVEGACIÓN -->
-      <nav class="max-w-5xl mx-auto px-2 sm:px-5 pb-2.5 pt-0.5 grid grid-cols-3 sm:grid-cols-6 gap-1 sm:gap-1.5" aria-label="Navegación principal">
+      <nav class="max-w-5xl mx-auto px-2 sm:px-5 pb-2.5 pt-0.5 grid grid-cols-4 sm:grid-cols-7 gap-1 sm:gap-1.5" aria-label="Navegación principal">
         <button
           id="nav-clientes"
           type="button"
@@ -716,6 +716,16 @@
           class="nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
         >
           <span>Productos</span>
+        </button>
+
+                <button
+          id="nav-stock"
+          type="button"
+          data-action="cambiar-vista"
+          data-vista="stock"
+          class="nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer"
+        >
+          <span>Stock</span>
         </button>
 
         <button
@@ -1057,97 +1067,12 @@
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>
             <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
-              Ventas por Fecha e Inventario de Ruta
+              Ventas por Fecha
             </h2>
             <p class="text-xs text-tierra-600">
-              Anota cuánto llevas de cada producto para la semana, descuéntalo automático al vender y revisa cada día.
+              Consulta qué clientes/bodegas compraron cada día y qué productos llevaron.
             </p>
           </div>
-        </div>
-
-        <!-- Bloque de Carga / Inventario Semanal en Ruta -->
-        <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 class="text-sm sm:text-base font-extrabold text-tierra-900">
-                Inventario / Carga Semanal en Ruta
-              </h3>
-              <p id="subtituloInventarioSemanal" class="text-[11px] text-tierra-600">
-                Coloca con qué cantidad de cada producto arrancan la ruta esta semana y se descontará al vender.
-              </p>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5">
-              <button
-                type="button"
-                data-action="toggle-editor-inventario"
-                id="btnToggleEditorInventario"
-                class="px-3 py-2 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold transition cursor-pointer"
-              >
-                Cargar / Editar stock
-              </button>
-              <button
-                type="button"
-                data-action="reiniciar-inventario-semanal"
-                class="px-3 py-2 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold transition cursor-pointer"
-                title="Iniciar nueva semana en cero"
-              >
-                Nueva semana
-              </button>
-            </div>
-          </div>
-
-          <!-- Formulario desplegable para ingresar cantidades iniciales de la semana -->
-          <div id="contenedorEditorInventario" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 p-3.5 space-y-3">
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
-              <div>
-                <label for="inputFechaInicioSemana" class="block text-xs font-bold text-tierra-800 mb-1">
-                  Inicio de esta semana / carga *
-                </label>
-                <input
-                  type="date"
-                  id="inputFechaInicioSemana"
-                  class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
-                />
-              </div>
-              <div>
-                <label for="inputNotaSemana" class="block text-xs font-bold text-tierra-800 mb-1">
-                  Nota o etiqueta de ruta (opcional)
-                </label>
-                <input
-                  type="text"
-                  id="inputNotaSemana"
-                  placeholder="Ej. Ruta Semana 1 - Villa de Cura"
-                  class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs sm:text-sm text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
-                />
-              </div>
-            </div>
-
-            <div class="text-[11px] font-bold text-tierra-700">
-              Cantidad total que llevan para esta semana (las ventas desde la fecha de inicio se descuentan solas):
-            </div>
-
-            <div id="listaInputsInventarioSemanal" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-
-            <div class="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                data-action="cancelar-editor-inventario"
-                class="px-3.5 py-2 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
-              >
-                Cerrar
-              </button>
-              <button
-                type="button"
-                data-action="guardar-inventario-semanal"
-                class="px-4 py-2 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs cursor-pointer"
-              >
-                Guardar carga semanal
-              </button>
-            </div>
-          </div>
-
-          <!-- Tarjetas en vivo con Inicial / Vendido / Queda de cada producto -->
-          <div id="resumenInventarioSemanalCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
         </div>
 
         <!-- Selector de fecha y acceso rápido -->
@@ -1442,6 +1367,108 @@
         </form>
 
         <div id="listaProductosCatalogo" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+
+      <!-- ===================================================================
+           VISTA: STOCK / INVENTARIO SEMANAL EN RUTA
+           =================================================================== -->
+      <section id="vista-stock" class="vista-seccion hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
+              Stock / Carga Semanal en Ruta
+            </h2>
+            <p class="text-xs text-tierra-600">
+              Coloca con qué cantidad de cada producto salen cada semana y mira cuánto va quedando al vender.
+            </p>
+          </div>
+        </div>
+
+        <!-- Bloque de Carga / Inventario Semanal en Ruta -->
+        <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-tierra-900">
+                Inventario / Carga Semanal en Ruta
+              </h3>
+              <p id="subtituloInventarioSemanal" class="text-[11px] text-tierra-600">
+                Coloca con qué cantidad de cada producto arrancan la ruta esta semana y se descontará al vender.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                data-action="toggle-editor-inventario"
+                id="btnToggleEditorInventario"
+                class="px-3 py-2 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-extrabold transition cursor-pointer"
+              >
+                Cargar / Editar stock
+              </button>
+              <button
+                type="button"
+                data-action="reiniciar-inventario-semanal"
+                class="px-3 py-2 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold transition cursor-pointer"
+                title="Iniciar nueva semana en cero"
+              >
+                Nueva semana
+              </button>
+            </div>
+          </div>
+
+          <!-- Formulario desplegable para ingresar cantidades iniciales de la semana -->
+          <div id="contenedorEditorInventario" class="hidden rounded-2xl bg-crema-100 border border-tierra-200 p-3.5 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+              <div>
+                <label for="inputFechaInicioSemana" class="block text-xs font-bold text-tierra-800 mb-1">
+                  Inicio de esta semana / carga *
+                </label>
+                <input
+                  type="date"
+                  id="inputFechaInicioSemana"
+                  class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs sm:text-sm font-semibold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+              <div>
+                <label for="inputNotaSemana" class="block text-xs font-bold text-tierra-800 mb-1">
+                  Nota o etiqueta de ruta (opcional)
+                </label>
+                <input
+                  type="text"
+                  id="inputNotaSemana"
+                  placeholder="Ej. Ruta Semana 1 - Villa de Cura"
+                  class="w-full rounded-xl border border-tierra-200 bg-white px-3 py-2 text-xs sm:text-sm text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+            </div>
+
+            <div class="text-[11px] font-bold text-tierra-700">
+              Cantidad total que llevan para esta semana (las ventas desde la fecha de inicio se descuentan solas):
+            </div>
+
+            <div id="listaInputsInventarioSemanal" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+
+            <div class="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                data-action="cancelar-editor-inventario"
+                class="px-3.5 py-2 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
+              >
+                Cerrar
+              </button>
+              <button
+                type="button"
+                data-action="guardar-inventario-semanal"
+                class="px-4 py-2 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs cursor-pointer"
+              >
+                Guardar carga semanal
+              </button>
+            </div>
+          </div>
+
+          <!-- Tarjetas en vivo con Inicial / Vendido / Queda de cada producto -->
+          <div id="resumenInventarioSemanalCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+
       </section>
 
       <!-- ===================================================================
@@ -3548,7 +3575,6 @@
     }
 
     function renderVentasPorFecha(forzarFecha = undefined) {
-      renderInventarioSemanal();
       const contenedor = document.getElementById('contenedorVentasPorFecha');
       const inpFecha = document.getElementById('filtroFechaExacta');
       const selFecha = document.getElementById('filtroFechaRegistrada');
@@ -4426,7 +4452,7 @@
 
     function cambiarVista(nuevaVista, clientePreseleccionadoId = null) {
       vistaActual = nuevaVista || 'clientes';
-      const vistas = ['clientes', 'nueva-venta', 'ventas-fecha', 'mapa', 'productos', 'historial'];
+      const vistas = ['clientes', 'nueva-venta', 'ventas-fecha', 'mapa', 'productos', 'stock', 'historial'];
 
       vistas.forEach((v) => {
         const sec = document.getElementById('vista-' + v);
@@ -4459,6 +4485,8 @@
         }
       } else if (vistaActual === 'productos') {
         renderProductos();
+      } else if (vistaActual === 'stock') {
+        renderInventarioSemanal();
       } else if (vistaActual === 'historial') {
         renderHistorialModificaciones();
       } else {
@@ -4472,6 +4500,8 @@
       renderProductos();
       if (vistaActual === 'ventas-fecha') {
         renderVentasPorFecha();
+      } else if (vistaActual === 'stock') {
+        renderInventarioSemanal();
       } else if (vistaActual === 'mapa') {
         renderMapaYListaGPS();
       }
@@ -5001,18 +5031,28 @@
               const res = calcularResumenCliente(c);
               const marker = L.marker([c.lat, c.lng]).addTo(capaMarcadoresLeaflet);
               marker.bindPopup(`
-                <div style="min-width:185px">
+                <div style="min-width:195px">
                   <strong>${escaparHTML(c.nombre)}</strong><br/>
                   <span style="font-size:11px">Zona: ${escaparHTML(c.zona || 'General')}</span><br/>
                   <span style="font-size:11px">Saldo: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong></span>
-                  <div style="margin-top:8px;padding-top:6px;border-top:1px solid #E9D9CE;">
+                  <div style="margin-top:8px;padding-top:6px;border-top:1px solid #E9D9CE;display:flex;gap:6px;align-items:center;">
+                    <button
+                      type="button"
+                      data-action="marcar-ruta-pin"
+                      data-cliente-id="${escaparHTML(c.id)}"
+                      style="flex:1;padding:6px 8px;border-radius:8px;background:#287D5A;color:#FFFFFF;font-size:11px;font-weight:800;cursor:pointer;"
+                    >
+                      Marcar ruta
+                    </button>
                     <button
                       type="button"
                       data-action="quitar-marca-mapa"
                       data-cliente-id="${escaparHTML(c.id)}"
-                      style="width:100%;padding:5px 8px;border-radius:8px;background:#FCECE8;color:#9E3E26;border:1px solid rgba(212,96,67,0.35);font-size:11px;font-weight:800;cursor:pointer;"
+                      title="Eliminar pin"
+                      aria-label="Eliminar pin"
+                      style="padding:6px 8px;border-radius:8px;background:#FCECE8;color:#9E3E26;border:1px solid rgba(212,96,67,0.35);font-size:12px;font-weight:800;cursor:pointer;line-height:1;"
                     >
-                      Eliminar pin
+                      🗑️
                     </button>
                   </div>
                 </div>
@@ -5073,15 +5113,6 @@
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                <button
-                  type="button"
-                  data-action="trazar-ruta-app"
-                  data-cliente-id="${escaparHTML(c.id)}"
-                  ${tieneCoords ? '' : 'disabled'}
-                  class="flex-1 py-2 px-2.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer"
-                >
-                  Ruta en la app
-                </button>
                 <a
                   href="${escaparHTML(urlMaps)}"
                   target="_blank"
@@ -5110,7 +5141,38 @@
       const trigger = e.target.closest('[data-action]');
       if (!trigger) return;
       const action = trigger.getAttribute('data-action');
-      if (action === 'trazar-ruta-app') {
+      if (action === 'marcar-ruta-pin') {
+        const cid = trigger.getAttribute('data-cliente-id');
+        if (mapaLeafletInstance) mapaLeafletInstance.closePopup();
+        const cliDestino = estadoApp.clientes.find((x) => x.id === cid);
+        if (!cliDestino || !Number.isFinite(cliDestino.lat) || !Number.isFinite(cliDestino.lng)) {
+          mostrarToast('Esta bodega no tiene coordenadas marcadas en el mapa.', 'error');
+        } else {
+          bodegaRutaSeleccionadaId = cliDestino.id;
+          const actorKey = ((usuarioActual && usuarioActual.email) || 'Modo Local').toLowerCase();
+          const ubGuardadaUsuario = estadoApp.ubicacionesUsuarios && estadoApp.ubicacionesUsuarios[actorKey];
+          if (ubGuardadaUsuario && Number.isFinite(ubGuardadaUsuario.lat) && Number.isFinite(ubGuardadaUsuario.lng)) {
+            ubicacionUsuarioActual = { ...ubGuardadaUsuario };
+            dibujarMarcadorUsuarioEnMapa();
+            trazarRutaEnApp(cliDestino.id);
+          } else if (navigator.geolocation) {
+            mostrarToast('Obteniendo tu ubicación para trazar la ruta...', 'info');
+            navigator.geolocation.getCurrentPosition(
+              (pos) => {
+                registrarUbicacionUsuarioActual(pos.coords.latitude, pos.coords.longitude, true);
+                dibujarMarcadorUsuarioEnMapa();
+                trazarRutaEnApp(cliDestino.id);
+              },
+              () => {
+                trazarRutaEnApp(cliDestino.id);
+              },
+              { enableHighAccuracy: true, timeout: 9000 }
+            );
+          } else {
+            trazarRutaEnApp(cliDestino.id);
+          }
+        }
+      } else if (action === 'trazar-ruta-app') {
         trazarRutaEnApp(trigger.getAttribute('data-cliente-id'));
       } else if (action === 'limpiar-ruta-mapa') {
         limpiarRutaEnMapa();
