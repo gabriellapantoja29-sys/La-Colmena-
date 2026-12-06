@@ -2283,15 +2283,21 @@
       }
     }
 
-    async function persistirCambios(mensajeExito = null) {
+    let timerSyncNube = null;
+    function persistirCambios(mensajeExito = null) {
       guardarEstadoLocal();
       renderTodo();
       if (mensajeExito) mostrarToast(mensajeExito, 'exito');
 
       if (!guardandoDesdeNube && usuarioActual && usuarioActual.tipo === 'nube') {
         marcarPendienteSync(true);
-        await sincronizarConNube(false);
+        if (timerSyncNube) clearTimeout(timerSyncNube);
+        timerSyncNube = setTimeout(() => {
+          timerSyncNube = null;
+          sincronizarConNube(false);
+        }, 120);
       }
+      return Promise.resolve();
     }
 
     window.abrirAppConUsuario = function (sesion, mostrarAviso = false) {
@@ -2340,7 +2346,7 @@
       }, 0);
     }
 
-    async function cerrarSesion() {
+    function cerrarSesion() {
       if (typeof unsubscribeFirestoreDoc === 'function') {
         unsubscribeFirestoreDoc();
         unsubscribeFirestoreDoc = null;
@@ -2348,10 +2354,6 @@
       try {
         localStorage.removeItem(SESION_LOCAL_KEY);
         localStorage.removeItem(ULTIMA_SESION_NUBE_KEY);
-        if (firebaseAuthInstance) {
-          const { signOut } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-          await signOut(firebaseAuthInstance);
-        }
       } catch (e) {}
 
       usuarioActual = null;
@@ -2360,6 +2362,12 @@
       if (appPrincipal) appPrincipal.classList.add('hidden');
       if (pantallaAcceso) pantallaAcceso.classList.remove('hidden');
       actualizarEtiquetaEstadoFirebase('Estado nube: Lista.', credencialesCompletas(obtenerCredencialesFirebaseFormulario()) || Boolean(cargarCredencialesFirebaseGuardadas()));
+
+      if (firebaseAuthInstance) {
+        import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js')
+          .then(({ signOut }) => signOut(firebaseAuthInstance))
+          .catch(() => {});
+      }
     }
 
     async function manejarSubmitAuth() {
@@ -2430,23 +2438,55 @@
         return;
       }
 
+      const btnSubmitAuth = document.getElementById('btnSubmitAuth');
+      const textoOriginalBtn = btnSubmitAuth ? btnSubmitAuth.textContent : '';
+      if (btnSubmitAuth) {
+        btnSubmitAuth.disabled = true;
+        btnSubmitAuth.textContent = modoRegistroAuth ? 'Creando cuenta...' : 'Entrando...';
+      }
+
+      const restaurarBtnAuth = () => {
+        if (btnSubmitAuth) {
+          btnSubmitAuth.disabled = false;
+          btnSubmitAuth.textContent = textoOriginalBtn || (modoRegistroAuth ? 'Crear cuenta con correo' : 'Iniciar sesión con correo');
+        }
+      };
+
+      const mapaCache = leerUsuariosCache();
+      const guardadoCache = mapaCache[emailNorm];
+      const passB64 = btoa(unescape(encodeURIComponent(password)));
+      const coincideCache = Boolean(guardadoCache && guardadoCache.pass === passB64);
+
+      if (!modoRegistroAuth && coincideCache) {
+        restaurarBtnAuth();
+        window.abrirAppConUsuario({
+          email: guardadoCache.email || email,
+          uid: guardadoCache.uid,
+          tipo: 'nube'
+        }, true);
+        (async () => {
+          try {
+            if (!firebaseAuthInstance) await inicializarFirebaseSiHayConfig();
+            if (firebaseAuthInstance) {
+              const { signInWithEmailAndPassword } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+              const cred = await signInWithEmailAndPassword(firebaseAuthInstance, email, password);
+              guardarUsuarioCache(cred.user.email || email, cred.user.uid, password);
+              if (usuarioActual && usuarioActual.email?.toLowerCase() === emailNorm) {
+                usuarioActual.uid = cred.user.uid;
+                suscribirNubeSiAplica();
+              }
+            }
+          } catch (_) {}
+        })();
+        return;
+      }
+
       if (!firebaseAuthInstance) {
         await inicializarFirebaseSiHayConfig();
       }
 
       if (!firebaseAuthInstance) {
-        const mapa = leerUsuariosCache();
-        const guardado = mapa[emailNorm];
-        const passB64 = btoa(unescape(encodeURIComponent(password)));
-        if (guardado && guardado.pass === passB64) {
-          window.abrirAppConUsuario({
-            email: guardado.email || email,
-            uid: guardado.uid,
-            tipo: 'nube'
-          }, true);
-          mostrarToast('Abierto con tu sesión guardada en este dispositivo. Al haber red se sincronizará.', 'info');
-          return;
-        }
+        restaurarBtnAuth();
         if (errEl) {
           errEl.textContent = 'No hay conexión con Firebase ahora. Usa el botón verde "Entrar en Modo Local (sin nube)" arriba.';
           errEl.classList.remove('hidden');
@@ -2456,11 +2496,17 @@
 
       try {
         const { signInWithEmailAndPassword, createUserWithEmailAndPassword } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-        const cred = modoRegistroAuth
-          ? await createUserWithEmailAndPassword(firebaseAuthInstance, email, password)
-          : await signInWithEmailAndPassword(firebaseAuthInstance, email, password);
+        const authPromise = modoRegistroAuth
+          ? createUserWithEmailAndPassword(firebaseAuthInstance, email, password)
+          : signInWithEmailAndPassword(firebaseAuthInstance, email, password);
+
+        const cred = await Promise.race([
+          authPromise,
+          new Promise((_, reject) => setTimeout(() => reject({ code: 'auth/network-request-failed', message: 'Tiempo de espera agotado al conectar con Firebase.' }), 8000))
+        ]);
 
         guardarUsuarioCache(cred.user.email || email, cred.user.uid, password);
+        restaurarBtnAuth();
 
         window.abrirAppConUsuario({
           email: cred.user.email || email,
@@ -2468,6 +2514,7 @@
           tipo: 'nube'
         }, true);
       } catch (err) {
+        restaurarBtnAuth();
         const code = err?.code || '';
         const esErrorRed = code === 'auth/network-request-failed' || (typeof navigator !== 'undefined' && navigator.onLine === false);
         if (esErrorRed) {
@@ -5513,15 +5560,23 @@
 
     function renderTodo() {
       renderKPIs();
-      renderListaClientes();
-      renderRutas();
-      renderProductos();
-      if (vistaActual === 'ventas-fecha') {
+      if (vistaActual === 'clientes') {
+        renderListaClientes();
+      } else if (vistaActual === 'rutas') {
+        renderRutas();
+      } else if (vistaActual === 'productos') {
+        renderProductos();
+      } else if (vistaActual === 'ventas-fecha') {
         renderVentasPorFecha();
       } else if (vistaActual === 'stock') {
         renderInventarioSemanal();
       } else if (vistaActual === 'mapa') {
         renderMapaYListaGPS();
+      } else if (vistaActual === 'historial') {
+        renderHistorialModificaciones();
+      } else if (vistaActual === 'nueva-venta') {
+        renderSelectorRapidoProductosVenta();
+        actualizarBannerClienteVenta();
       }
     }
 
@@ -5794,6 +5849,16 @@
         actualizarEtiquetaEstadoFirebase('Estado nube: Sin internet (Modo Local listo para usar).', false);
       }
     }
+
+    window.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden' && usuarioActual && usuarioActual.tipo === 'nube' && hayPendienteSync()) {
+        if (timerSyncNube) {
+          clearTimeout(timerSyncNube);
+          timerSyncNube = null;
+        }
+        sincronizarConNube(false);
+      }
+    });
 
     window.addEventListener('online', () => {
       if (!firebaseAuthInstance) {
