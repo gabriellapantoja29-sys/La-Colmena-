@@ -2886,18 +2886,20 @@
       const zonaSel = document.getElementById('filtroZonaClientes')?.value || 'TODAS';
       const estadoSel = document.getElementById('filtroEstadoClientes')?.value || 'TODOS';
 
-      const filtrados = estadoApp.clientes.filter((c) => {
-        const res = calcularResumenCliente(c);
-        if (zonaSel !== 'TODAS' && (c.zona || 'General') !== zonaSel) return false;
-        if (estadoSel === 'CON_DEUDA' && res.deudaPendiente <= 0.005) return false;
-        if (estadoSel === 'AL_DIA' && res.deudaPendiente > 0.005) return false;
+      const filtrados = estadoApp.clientes
+        .map((c, idxReal) => ({ c, idxReal }))
+        .filter(({ c }) => {
+          const res = calcularResumenCliente(c);
+          if (zonaSel !== 'TODAS' && (c.zona || 'General') !== zonaSel) return false;
+          if (estadoSel === 'CON_DEUDA' && res.deudaPendiente <= 0.005) return false;
+          if (estadoSel === 'AL_DIA' && res.deudaPendiente > 0.005) return false;
 
-        if (textoBusq) {
-          const bolsa = `${c.nombre} ${c.zona} ${c.encargado} ${c.telefono} ${c.direccion}`.toLowerCase();
-          if (!bolsa.includes(textoBusq)) return false;
-        }
-        return true;
-      });
+          if (textoBusq) {
+            const bolsa = `${c.nombre} ${c.zona} ${c.encargado} ${c.telefono} ${c.direccion}`.toLowerCase();
+            if (!bolsa.includes(textoBusq)) return false;
+          }
+          return true;
+        });
 
       if (filtrados.length === 0) {
         contenedor.innerHTML = `
@@ -2915,41 +2917,72 @@
         return;
       }
 
-      contenedor.innerHTML = filtrados.map((c) => {
+      contenedor.innerHTML = filtrados.map(({ c, idxReal }) => {
         const res = calcularResumenCliente(c);
         const expandido = clienteExpandidoId === c.id;
         const tieneDeuda = res.deudaPendiente > 0.005;
         const linkGuardado = obtenerLinkUbicacionCliente(c);
         const urlMaps = linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((c.direccion || c.nombre) + ' ' + (c.zona || ''))}`;
+        const puedeSubir = idxReal > 0;
+        const puedeBajar = idxReal < estadoApp.clientes.length - 1;
 
         return `
           <article class="bg-crema-50 rounded-3xl border border-tierra-200 shadow-2xs overflow-hidden">
-            <button
-              type="button"
-              data-action="toggle-acordeon"
-              data-cliente-id="${escaparHTML(c.id)}"
-              class="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left hover:bg-white/60 transition cursor-pointer"
-            >
-              <div class="min-w-0 space-y-0.5">
-                <div class="font-extrabold text-sm sm:text-base text-tierra-900 truncate">
-                  ${escaparHTML(c.nombre)}
-                </div>
-                <div class="text-xs text-tierra-600 truncate">
-                  ${escaparHTML(c.zona || 'General')}${c.encargado ? ' · ' + escaparHTML(c.encargado) : ''}
-                </div>
+            <div class="p-4 sm:p-5 flex items-center justify-between gap-2.5 hover:bg-white/60 transition">
+              <div class="flex flex-col gap-1 shrink-0">
+                <button
+                  type="button"
+                  data-action="mover-cliente-orden"
+                  data-cliente-id="${escaparHTML(c.id)}"
+                  data-direccion="subir"
+                  ${puedeSubir ? '' : 'disabled'}
+                  title="Subir bodega"
+                  aria-label="Subir bodega"
+                  class="w-7 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center transition ${puedeSubir
+                    ? 'bg-crema-200 hover:bg-tierra-900 hover:text-crema-50 text-tierra-900 cursor-pointer'
+                    : 'bg-crema-100 text-tierra-300 cursor-not-allowed'}"
+                >▲</button>
+                <button
+                  type="button"
+                  data-action="mover-cliente-orden"
+                  data-cliente-id="${escaparHTML(c.id)}"
+                  data-direccion="bajar"
+                  ${puedeBajar ? '' : 'disabled'}
+                  title="Bajar bodega"
+                  aria-label="Bajar bodega"
+                  class="w-7 h-6 rounded-lg text-xs font-extrabold flex items-center justify-center transition ${puedeBajar
+                    ? 'bg-crema-200 hover:bg-tierra-900 hover:text-crema-50 text-tierra-900 cursor-pointer'
+                    : 'bg-crema-100 text-tierra-300 cursor-not-allowed'}"
+                >▼</button>
               </div>
 
-              <div class="flex items-center gap-2.5 shrink-0">
-                <span class="px-3 py-1 rounded-full text-xs font-extrabold ${tieneDeuda
-                  ? 'bg-terracota-100 text-terracota-700'
-                  : 'bg-salvia-100 text-salvia-700'}">
-                  ${tieneDeuda ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
-                </span>
-                <span class="w-8 h-8 rounded-full bg-tierra-900 text-crema-50 flex items-center justify-center text-xs font-extrabold">
-                  ${expandido ? '▲' : '▼'}
-                </span>
-              </div>
-            </button>
+              <button
+                type="button"
+                data-action="toggle-acordeon"
+                data-cliente-id="${escaparHTML(c.id)}"
+                class="flex-1 min-w-0 flex items-center justify-between gap-3 text-left cursor-pointer"
+              >
+                <div class="min-w-0 space-y-0.5">
+                  <div class="font-extrabold text-sm sm:text-base text-tierra-900 truncate">
+                    ${escaparHTML(c.nombre)}
+                  </div>
+                  <div class="text-xs text-tierra-600 truncate">
+                    ${escaparHTML(c.zona || 'General')}${c.encargado ? ' · ' + escaparHTML(c.encargado) : ''}
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 sm:gap-2.5 shrink-0">
+                  <span class="px-3 py-1 rounded-full text-xs font-extrabold ${tieneDeuda
+                    ? 'bg-terracota-100 text-terracota-700'
+                    : 'bg-salvia-100 text-salvia-700'}">
+                    ${tieneDeuda ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
+                  </span>
+                  <span class="w-8 h-8 rounded-full bg-tierra-900 text-crema-50 flex items-center justify-center text-xs font-extrabold">
+                    ${expandido ? '▲' : '▼'}
+                  </span>
+                </div>
+              </button>
+            </div>
 
             ${expandido ? `
               <div class="px-4 sm:px-5 pb-5 pt-1 border-t border-crema-200 space-y-4">
@@ -3034,6 +3067,24 @@
           </article>
         `;
       }).join('');
+    }
+
+        async function moverClienteOrden(clienteId, direccion) {
+      if (!clienteId || !Array.isArray(estadoApp.clientes)) return;
+      const idx = estadoApp.clientes.findIndex((c) => c.id === clienteId);
+      if (idx === -1) return;
+      const nuevoIdx = direccion === 'subir' ? idx - 1 : idx + 1;
+      if (nuevoIdx < 0 || nuevoIdx >= estadoApp.clientes.length) return;
+
+      const temp = estadoApp.clientes[idx];
+      estadoApp.clientes[idx] = estadoApp.clientes[nuevoIdx];
+      estadoApp.clientes[nuevoIdx] = temp;
+
+      registrarBitacoraCliente(
+        temp,
+        direccion === 'subir' ? 'Subió la bodega en el orden de la lista' : 'Bajó la bodega en el orden de la lista'
+      );
+      await persistirCambios(null);
     }
 
     function toggleAcordeonCliente(clienteId) {
@@ -5612,6 +5663,9 @@
           break;
         case 'cerrar-toast':
           ocultarToast();
+          break;
+        case 'mover-cliente-orden':
+          moverClienteOrden(trigger.getAttribute('data-cliente-id'), trigger.getAttribute('data-direccion'));
           break;
         case 'toggle-form-cliente':
           abrirFormCliente(null);
