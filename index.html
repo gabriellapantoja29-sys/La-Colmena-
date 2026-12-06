@@ -355,6 +355,25 @@
     html.dark-mode #tablaVentasSemanaMesStock [data-action="toggle-semana-stock"]:hover {
       background-color: #2C1C15 !important;
     }
+  
+    /* Reordenar bodegas manteniendo presionado (long-press) */
+    .bodega-longpress-active {
+      outline: 2px solid #BE4D31;
+      transform: scale(1.015);
+      box-shadow: 0 10px 24px rgba(46, 26, 18, 0.18) !important;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .bodega-drop-target {
+      border-top: 3px dashed #287D5A !important;
+      background-color: rgba(40, 125, 90, 0.08) !important;
+    }
+    .bodega-longpress-active,
+    .bodega-longpress-active * {
+      user-select: none !important;
+      -webkit-user-select: none !important;
+    }
+
   </style>
 
   <script>
@@ -820,7 +839,7 @@
               Bodegas y Clientes en Ruta
             </h2>
             <p class="text-xs text-tierra-600">
-              Toca una bodega para ver su historial vertical, alternar Pagado/Pendiente o cobrar por WhatsApp.
+              Toca una bodega para ver su historial vertical, o mantenla presionada para cambiarla de orden.
             </p>
           </div>
           <button
@@ -1682,6 +1701,37 @@
         >
           Abrir en WhatsApp
         </a>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- =====================================================================
+       MODAL CONFIRMACIÓN CAMBIO DE ORDEN DE BODEGA
+       ===================================================================== -->
+  <div id="modalReordenBodega" class="fixed inset-0 z-50 hidden bg-tierra-950/60 backdrop-blur-[1px] flex items-center justify-center p-4">
+    <div class="bg-crema-50 rounded-3xl max-w-sm w-full p-5 sm:p-6 border border-tierra-200 shadow-xl space-y-4">
+      <h3 class="text-base font-extrabold text-tierra-900">
+        ¿Desea realmente cambiar el orden de esta bodega?
+      </h3>
+      <p id="textoConfirmarReordenBodega" class="text-xs text-tierra-600 leading-relaxed">
+        Confirma si deseas mover esta bodega a la nueva posición en el recorrido.
+      </p>
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button
+          type="button"
+          data-action="cancelar-reorden-bodega"
+          class="px-4 py-2 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-bold cursor-pointer"
+        >
+          No, cancelar
+        </button>
+        <button
+          type="button"
+          data-action="confirmar-reorden-bodega"
+          class="px-4 py-2 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold cursor-pointer"
+        >
+          Sí, cambiar orden
+        </button>
       </div>
     </div>
   </div>
@@ -2923,7 +2973,7 @@
         const urlMaps = linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((c.direccion || c.nombre) + ' ' + (c.zona || ''))}`;
 
         return `
-          <article class="bg-crema-50 rounded-3xl border border-tierra-200 shadow-2xs overflow-hidden">
+          <article data-cliente-id="${escaparHTML(c.id)}" data-reorden-idx="${estadoApp.clientes.indexOf(c)}" class="bg-crema-50 rounded-3xl border border-tierra-200 shadow-2xs overflow-hidden">
             <button
               type="button"
               data-action="toggle-acordeon"
@@ -5877,6 +5927,193 @@
         }
       } catch (e) {}
     })();
+
+
+    // =====================================================================
+    // MANTENER PRESIONADA UNA BODEGA PARA CAMBIARLA DE ORDEN (CON CONFIRMACIÓN)
+    // =====================================================================
+    let reordenPendiente = null;
+    let longPressTimer = null;
+    let longPressStartPos = null;
+    let reordenActivo = null;
+    let suprimirSiguienteClick = false;
+
+    function limpiarIndicadoresReorden() {
+      document.querySelectorAll('#listaClientesAcordeon .bodega-longpress-active').forEach((el) => {
+        el.classList.remove('bodega-longpress-active');
+      });
+      document.querySelectorAll('#listaClientesAcordeon .bodega-drop-target').forEach((el) => {
+        el.classList.remove('bodega-drop-target');
+      });
+    }
+
+    function cancelarLongPressTimer() {
+      if (longPressTimer) {
+        clearTimeout(longPressTimer);
+        longPressTimer = null;
+      }
+      longPressStartPos = null;
+    }
+
+    function abrirModalConfirmarReorden(origenId, destinoId) {
+      if (!origenId || !destinoId || origenId === destinoId) {
+        limpiarIndicadoresReorden();
+        reordenActivo = null;
+        return;
+      }
+      const idxOrigen = estadoApp.clientes.findIndex((c) => c.id === origenId);
+      const idxDestino = estadoApp.clientes.findIndex((c) => c.id === destinoId);
+      if (idxOrigen === -1 || idxDestino === -1 || idxOrigen === idxDestino) {
+        limpiarIndicadoresReorden();
+        reordenActivo = null;
+        return;
+      }
+
+      const cliOrigen = estadoApp.clientes[idxOrigen];
+      const cliDestino = estadoApp.clientes[idxDestino];
+      reordenPendiente = {
+        origenId,
+        destinoId,
+        idxOrigen,
+        idxDestino
+      };
+
+      const txtEl = document.getElementById('textoConfirmarReordenBodega');
+      if (txtEl) {
+        txtEl.textContent = `¿Desea realmente cambiar el orden de la bodega "${cliOrigen.nombre}" hacia la posición de "${cliDestino.nombre}"?`;
+      }
+      const modal = document.getElementById('modalReordenBodega');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function cerrarModalReordenBodega() {
+      reordenPendiente = null;
+      reordenActivo = null;
+      limpiarIndicadoresReorden();
+      const modal = document.getElementById('modalReordenBodega');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    async function confirmarReordenBodega() {
+      if (!reordenPendiente) return;
+      const { origenId, destinoId } = reordenPendiente;
+      const idxOrigen = estadoApp.clientes.findIndex((c) => c.id === origenId);
+      const idxDestino = estadoApp.clientes.findIndex((c) => c.id === destinoId);
+
+      cerrarModalReordenBodega();
+
+      if (idxOrigen === -1 || idxDestino === -1 || idxOrigen === idxDestino) return;
+
+      const [movida] = estadoApp.clientes.splice(idxOrigen, 1);
+      estadoApp.clientes.splice(idxDestino, 0, movida);
+      registrarBitacoraCliente(movida, `Cambió el orden de la bodega en la ruta (posición #${idxDestino + 1})`);
+      await persistirCambios(`Orden de "${movida.nombre}" actualizado.`);
+    }
+
+    function obtenerArticuloBodegaDesdePunto(clientX, clientY, fallbackEl) {
+      const target = document.elementFromPoint(clientX, clientY);
+      const art = target ? target.closest('#listaClientesAcordeon article[data-cliente-id]') : null;
+      return art || fallbackEl || null;
+    }
+
+    document.addEventListener('pointerdown', (e) => {
+      if (vistaActual !== 'clientes') return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest('button, a, input, select, textarea')) return;
+
+      const art = e.target.closest('#listaClientesAcordeon article[data-cliente-id]');
+      if (!art) return;
+
+      const clienteId = art.getAttribute('data-cliente-id');
+      if (!clienteId) return;
+
+      cancelarLongPressTimer();
+      longPressStartPos = { x: e.clientX, y: e.clientY };
+
+      longPressTimer = setTimeout(() => {
+        longPressTimer = null;
+        reordenActivo = {
+          origenId: clienteId,
+          origenEl: art,
+          currentDestinoId: null
+        };
+        suprimirSiguienteClick = true;
+        limpiarIndicadoresReorden();
+        art.classList.add('bodega-longpress-active');
+        if (navigator.vibrate) {
+          try { navigator.vibrate(25); } catch (_) {}
+        }
+        mostrarToast('Bodega seleccionada: desliza o toca otra bodega para soltar y elegir su nuevo orden.', 'info');
+      }, 450);
+    }, { passive: true });
+
+    document.addEventListener('pointermove', (e) => {
+      if (longPressTimer && longPressStartPos) {
+        const dx = Math.abs(e.clientX - longPressStartPos.x);
+        const dy = Math.abs(e.clientY - longPressStartPos.y);
+        if (dx > 12 || dy > 12) {
+          cancelarLongPressTimer();
+        }
+      }
+
+      if (!reordenActivo) return;
+      const artDestino = obtenerArticuloBodegaDesdePunto(e.clientX, e.clientY, null);
+      document.querySelectorAll('#listaClientesAcordeon .bodega-drop-target').forEach((el) => {
+        el.classList.remove('bodega-drop-target');
+      });
+
+      if (artDestino && artDestino.getAttribute('data-cliente-id') !== reordenActivo.origenId) {
+        artDestino.classList.add('bodega-drop-target');
+        reordenActivo.currentDestinoId = artDestino.getAttribute('data-cliente-id');
+      } else {
+        reordenActivo.currentDestinoId = null;
+      }
+    }, { passive: true });
+
+    function finalizarGestoReorden(e) {
+      cancelarLongPressTimer();
+      if (!reordenActivo) return;
+
+      const origenId = reordenActivo.origenId;
+      let destinoId = reordenActivo.currentDestinoId;
+      if (!destinoId && e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
+        const artSoltado = obtenerArticuloBodegaDesdePunto(e.clientX, e.clientY, null);
+        if (artSoltado && artSoltado.getAttribute('data-cliente-id') !== origenId) {
+          destinoId = artSoltado.getAttribute('data-cliente-id');
+        }
+      }
+
+      limpiarIndicadoresReorden();
+      reordenActivo = null;
+
+      if (destinoId && destinoId !== origenId) {
+        abrirModalConfirmarReorden(origenId, destinoId);
+      }
+    }
+
+    document.addEventListener('pointerup', finalizarGestoReorden);
+    document.addEventListener('pointercancel', () => {
+      cancelarLongPressTimer();
+      limpiarIndicadoresReorden();
+      reordenActivo = null;
+    });
+
+    document.addEventListener('click', (e) => {
+      if (suprimirSiguienteClick) {
+        suprimirSiguienteClick = false;
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      const trigger = e.target.closest('[data-action]');
+      if (!trigger) return;
+      const action = trigger.getAttribute('data-action');
+      if (action === 'cancelar-reorden-bodega') {
+        cerrarModalReordenBodega();
+      } else if (action === 'confirmar-reorden-bodega') {
+        confirmarReordenBodega();
+      }
+    }, true);
 
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', arrancarAppSegura);
