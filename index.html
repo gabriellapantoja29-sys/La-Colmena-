@@ -5935,8 +5935,9 @@
     let reordenPendiente = null;
     let longPressTimer = null;
     let longPressStartPos = null;
-    let reordenActivo = null;
+    let reordenActivo = null; // { origenId, origenEl, currentDestinoId }
     let suprimirSiguienteClick = false;
+    let gestoIniciadoPorTouch = false;
 
     function limpiarIndicadoresReorden() {
       document.querySelectorAll('#listaClientesAcordeon .bodega-longpress-active').forEach((el) => {
@@ -5944,6 +5945,9 @@
       });
       document.querySelectorAll('#listaClientesAcordeon .bodega-drop-target').forEach((el) => {
         el.classList.remove('bodega-drop-target');
+      });
+      document.querySelectorAll('#listaClientesAcordeon .barra-reorden-bodega').forEach((el) => {
+        el.remove();
       });
     }
 
@@ -6010,54 +6014,98 @@
       await persistirCambios(`Orden de "${movida.nombre}" actualizado.`);
     }
 
-    function obtenerArticuloBodegaDesdePunto(clientX, clientY, fallbackEl) {
-      const target = document.elementFromPoint(clientX, clientY);
-      const art = target ? target.closest('#listaClientesAcordeon article[data-cliente-id]') : null;
-      return art || fallbackEl || null;
+    function obtenerArticuloBodegaDesdePunto(clientX, clientY) {
+      if (typeof clientX !== 'number' || typeof clientY !== 'number') return null;
+      const elements = typeof document.elementsFromPoint === 'function'
+        ? document.elementsFromPoint(clientX, clientY)
+        : [document.elementFromPoint(clientX, clientY)].filter(Boolean);
+
+      for (const el of elements) {
+        if (!el) continue;
+        const art = el.closest ? el.closest('#listaClientesAcordeon article[data-cliente-id]') : null;
+        if (art) return art;
+      }
+
+      // Respaldo por coordenada vertical si el dedo está ligeramente fuera o entre tarjetas
+      const articulos = Array.from(document.querySelectorAll('#listaClientesAcordeon article[data-cliente-id]'));
+      for (const art of articulos) {
+        const rect = art.getBoundingClientRect();
+        if (clientY >= rect.top && clientY <= rect.bottom) {
+          return art;
+        }
+      }
+      return null;
     }
 
-    document.addEventListener('pointerdown', (e) => {
-      if (vistaActual !== 'clientes') return;
-      if (e.pointerType === 'mouse' && e.button !== 0) return;
-      if (e.target.closest('button, a, input, select, textarea')) return;
+    function mostrarBarraAyudaReorden(artOrigen, origenId) {
+      document.querySelectorAll('#listaClientesAcordeon .barra-reorden-bodega').forEach((el) => el.remove());
+      if (!artOrigen) return;
 
-      const art = e.target.closest('#listaClientesAcordeon article[data-cliente-id]');
+      const idxActual = estadoApp.clientes.findIndex((c) => c.id === origenId);
+      const puedeSubir = idxActual > 0;
+      const puedeBajar = idxActual !== -1 && idxActual < estadoApp.clientes.length - 1;
+
+      const barra = document.createElement('div');
+      barra.className = 'barra-reorden-bodega px-4 py-2.5 bg-miel-100 border-t border-miel-600/30 flex items-center justify-between gap-2 text-xs';
+      barra.innerHTML = `
+        <span class="font-extrabold text-tierra-900">Mover orden: desliza o elige destino</span>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button type="button" data-reorden-paso="-1" ${puedeSubir ? '' : 'disabled'} class="px-2.5 py-1 rounded-xl bg-white border border-tierra-200 font-extrabold text-tierra-900 cursor-pointer disabled:opacity-40">▲ Subir</button>
+          <button type="button" data-reorden-paso="1" ${puedeBajar ? '' : 'disabled'} class="px-2.5 py-1 rounded-xl bg-white border border-tierra-200 font-extrabold text-tierra-900 cursor-pointer disabled:opacity-40">▼ Bajar</button>
+          <button type="button" data-reorden-cancelar="1" class="px-2.5 py-1 rounded-xl bg-crema-200 font-bold text-tierra-800 cursor-pointer">Listo</button>
+        </div>
+      `;
+      artOrigen.appendChild(barra);
+    }
+
+    function activarModoReordenBodega(art, clienteId) {
+      cancelarLongPressTimer();
+      if (!art || !clienteId) return;
+      reordenActivo = {
+        origenId: clienteId,
+        origenEl: art,
+        currentDestinoId: null
+      };
+      suprimirSiguienteClick = true;
+      limpiarIndicadoresReorden();
+      art.classList.add('bodega-longpress-active');
+      mostrarBarraAyudaReorden(art, clienteId);
+      if (navigator.vibrate) {
+        try { navigator.vibrate(30); } catch (_) {}
+      }
+      mostrarToast('Mantuviste presionada la bodega: desliza hacia otra bodega, toca ▲/▼ o toca otra bodega para moverla.', 'info');
+    }
+
+    function iniciarPulsacionLarga(targetEl, clientX, clientY) {
+      if (vistaActual !== 'clientes') return;
+      if (!targetEl || targetEl.closest('button, a, input, select, textarea')) return;
+
+      const art = targetEl.closest('#listaClientesAcordeon article[data-cliente-id]');
       if (!art) return;
 
       const clienteId = art.getAttribute('data-cliente-id');
       if (!clienteId) return;
 
       cancelarLongPressTimer();
-      longPressStartPos = { x: e.clientX, y: e.clientY };
+      longPressStartPos = { x: clientX, y: clientY };
 
       longPressTimer = setTimeout(() => {
         longPressTimer = null;
-        reordenActivo = {
-          origenId: clienteId,
-          origenEl: art,
-          currentDestinoId: null
-        };
-        suprimirSiguienteClick = true;
-        limpiarIndicadoresReorden();
-        art.classList.add('bodega-longpress-active');
-        if (navigator.vibrate) {
-          try { navigator.vibrate(25); } catch (_) {}
-        }
-        mostrarToast('Bodega seleccionada: desliza o toca otra bodega para soltar y elegir su nuevo orden.', 'info');
-      }, 450);
-    }, { passive: true });
+        activarModoReordenBodega(art, clienteId);
+      }, 380);
+    }
 
-    document.addEventListener('pointermove', (e) => {
-      if (longPressTimer && longPressStartPos) {
-        const dx = Math.abs(e.clientX - longPressStartPos.x);
-        const dy = Math.abs(e.clientY - longPressStartPos.y);
-        if (dx > 12 || dy > 12) {
+    function actualizarMovimientoGesto(clientX, clientY) {
+      if (longPressTimer && longPressStartPos && typeof clientX === 'number' && typeof clientY === 'number') {
+        const dx = Math.abs(clientX - longPressStartPos.x);
+        const dy = Math.abs(clientY - longPressStartPos.y);
+        if (dx > 16 || dy > 16) {
           cancelarLongPressTimer();
         }
       }
 
       if (!reordenActivo) return;
-      const artDestino = obtenerArticuloBodegaDesdePunto(e.clientX, e.clientY, null);
+      const artDestino = obtenerArticuloBodegaDesdePunto(clientX, clientY);
       document.querySelectorAll('#listaClientesAcordeon .bodega-drop-target').forEach((el) => {
         el.classList.remove('bodega-drop-target');
       });
@@ -6068,43 +6116,124 @@
       } else {
         reordenActivo.currentDestinoId = null;
       }
-    }, { passive: true });
+    }
 
-    function finalizarGestoReorden(e) {
+    function terminarGestoReorden(clientX, clientY) {
       cancelarLongPressTimer();
       if (!reordenActivo) return;
 
       const origenId = reordenActivo.origenId;
       let destinoId = reordenActivo.currentDestinoId;
-      if (!destinoId && e && typeof e.clientX === 'number' && typeof e.clientY === 'number') {
-        const artSoltado = obtenerArticuloBodegaDesdePunto(e.clientX, e.clientY, null);
+      if (!destinoId && typeof clientX === 'number' && typeof clientY === 'number') {
+        const artSoltado = obtenerArticuloBodegaDesdePunto(clientX, clientY);
         if (artSoltado && artSoltado.getAttribute('data-cliente-id') !== origenId) {
           destinoId = artSoltado.getAttribute('data-cliente-id');
         }
       }
-
-      limpiarIndicadoresReorden();
-      reordenActivo = null;
 
       if (destinoId && destinoId !== origenId) {
         abrirModalConfirmarReorden(origenId, destinoId);
       }
     }
 
-    document.addEventListener('pointerup', finalizarGestoReorden);
-    document.addEventListener('pointercancel', () => {
+    // Eventos Touch (prioritarios en móviles)
+    document.addEventListener('touchstart', (e) => {
+      if (!e.touches || e.touches.length !== 1) return;
+      gestoIniciadoPorTouch = true;
+      const t = e.touches[0];
+      iniciarPulsacionLarga(e.target, t.clientX, t.clientY);
+    }, { passive: true });
+
+    document.addEventListener('touchmove', (e) => {
+      if (!reordenActivo && !longPressTimer) return;
+      if (!e.touches || e.touches.length === 0) return;
+      const t = e.touches[0];
+      if (reordenActivo && typeof e.cancelable === 'boolean' && e.cancelable) {
+        e.preventDefault();
+      }
+      actualizarMovimientoGesto(t.clientX, t.clientY);
+    }, { passive: false });
+
+    document.addEventListener('touchend', (e) => {
+      const t = (e.changedTouches && e.changedTouches[0]) || null;
+      terminarGestoReorden(t ? t.clientX : undefined, t ? t.clientY : undefined);
+      setTimeout(() => { gestoIniciadoPorTouch = false; }, 120);
+    }, { passive: true });
+
+    document.addEventListener('touchcancel', () => {
+      cancelarLongPressTimer();
+      limpiarIndicadoresReorden();
+      reordenActivo = null;
+      setTimeout(() => { gestoIniciadoPorTouch = false; }, 120);
+    }, { passive: true });
+
+    // Eventos Pointer / Mouse (escritorio y dispositivos sin touchstart)
+    document.addEventListener('pointerdown', (e) => {
+      if (gestoIniciadoPorTouch || e.pointerType === 'touch') return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      iniciarPulsacionLarga(e.target, e.clientX, e.clientY);
+    }, { passive: true });
+
+    document.addEventListener('pointermove', (e) => {
+      if (gestoIniciadoPorTouch || e.pointerType === 'touch') return;
+      actualizarMovimientoGesto(e.clientX, e.clientY);
+    }, { passive: true });
+
+    document.addEventListener('pointerup', (e) => {
+      if (gestoIniciadoPorTouch || e.pointerType === 'touch') return;
+      terminarGestoReorden(e.clientX, e.clientY);
+    });
+
+    document.addEventListener('pointercancel', (e) => {
+      if (gestoIniciadoPorTouch || e.pointerType === 'touch') return;
       cancelarLongPressTimer();
       limpiarIndicadoresReorden();
       reordenActivo = null;
     });
 
     document.addEventListener('click', (e) => {
+      const btnPaso = e.target.closest('[data-reorden-paso]');
+      if (btnPaso && reordenActivo) {
+        e.preventDefault();
+        e.stopPropagation();
+        const paso = Number(btnPaso.getAttribute('data-reorden-paso')) || 0;
+        const idxOrigen = estadoApp.clientes.findIndex((c) => c.id === reordenActivo.origenId);
+        const idxDestino = idxOrigen + paso;
+        if (idxOrigen !== -1 && idxDestino >= 0 && idxDestino < estadoApp.clientes.length) {
+          abrirModalConfirmarReorden(reordenActivo.origenId, estadoApp.clientes[idxDestino].id);
+        }
+        return;
+      }
+
+      if (e.target.closest('[data-reorden-cancelar]')) {
+        e.preventDefault();
+        e.stopPropagation();
+        limpiarIndicadoresReorden();
+        reordenActivo = null;
+        suprimirSiguienteClick = false;
+        return;
+      }
+
+      // Si el usuario ya activó modo reorden y toca otra bodega, elegir esa como destino
+      if (reordenActivo && !e.target.closest('.barra-reorden-bodega')) {
+        const artTocado = e.target.closest('#listaClientesAcordeon article[data-cliente-id]');
+        const destId = artTocado ? artTocado.getAttribute('data-cliente-id') : null;
+        if (destId && destId !== reordenActivo.origenId) {
+          e.preventDefault();
+          e.stopPropagation();
+          suprimirSiguienteClick = false;
+          abrirModalConfirmarReorden(reordenActivo.origenId, destId);
+          return;
+        }
+      }
+
       if (suprimirSiguienteClick) {
         suprimirSiguienteClick = false;
         e.preventDefault();
         e.stopPropagation();
         return;
       }
+
       const trigger = e.target.closest('[data-action]');
       if (!trigger) return;
       const action = trigger.getAttribute('data-action');
