@@ -5323,23 +5323,18 @@
         });
       });
 
-      const saludoDestinatario = cli.encargado
-        ? `Hola ${cli.encargado} (bodega *${cli.nombre}*),`
-        : `Hola, le saludamos de *La Colmena* para la bodega *${cli.nombre}*,`;
+      const encargadoLimpio = (cli.encargado || '').trim();
+      const saludoLinea = encargadoLimpio
+        ? `Hola Sr. (a) ${encargadoLimpio}, le saludamos de *La Colmena*.`
+        : `Hola Sr. (a) ${cli.nombre}, le saludamos de *La Colmena*.`;
 
-      const lineas = cli.encargado
-        ? [
-            `${saludoDestinatario} le saludamos de *La Colmena*.`,
-            `Saldo pendiente por cobrar: *${formatearMoneda(res.deudaPendiente)}*.`
-          ]
-        : [
-            `Hola, le saludamos de *La Colmena* respecto a la bodega *${cli.nombre}*.`,
-            `Saldo pendiente por cobrar: *${formatearMoneda(res.deudaPendiente)}*.`
-          ];
+      const lineas = [saludoLinea];
 
       if (pendientes.length > 0) {
         lineas.push('', 'Detalle pendiente:', ...pendientes);
       }
+
+      lineas.push('', `Total a pagar: *${formatearMoneda(res.deudaPendiente)}*.`);
 
       lineas.push(
         '',
