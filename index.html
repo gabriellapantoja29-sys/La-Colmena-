@@ -3480,82 +3480,7 @@
       };
     }
 
-    function renderInventarioSemanal() {
-      const cardsBox = document.getElementById('resumenInventarioSemanalCards');
-      const subEl = document.getElementById('subtituloInventarioSemanal');
-      const inputsBox = document.getElementById('listaInputsInventarioSemanal');
-      const inpFecha = document.getElementById('inputFechaInicioSemana');
-      const inpNota = document.getElementById('inputNotaSemana');
-      if (!cardsBox) return;
-
-      const info = calcularEstadoInventarioSemanal();
-      const tieneAlgunaCarga = Boolean(info.fechaInicio) && info.resumen.some((r) => r.inicial > 0 || r.vendido > 0);
-
-      if (subEl) {
-        if (info.fechaInicio) {
-          subEl.textContent = `Semana desde ${formatearFechaLegible(info.fechaInicio)}${info.nota ? ' · ' + info.nota : ''} · Descuento automático con cada venta.`;
-        } else {
-          subEl.textContent = 'Coloca con qué cantidad de cada producto arrancan la ruta esta semana y se descontará al vender.';
-        }
-      }
-
-      if (inputsBox) {
-        if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
-          inputsBox.innerHTML = `
-            <div class="sm:col-span-2 text-xs text-tierra-600 py-2">
-              Primero crea tus productos en la pestaña <strong>Productos</strong> para poder cargar cantidades semanales.
-            </div>
-          `;
-        } else {
-          const cants = (estadoApp.inventarioSemanal && estadoApp.inventarioSemanal.cantidades) || {};
-          inputsBox.innerHTML = estadoApp.productos.map((p) => {
-            const val = Math.max(0, Number(cants[p.id]) || 0);
-            return `
-              <div class="rounded-xl bg-white border border-tierra-200 px-3 py-2 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-tierra-900 truncate">${escaparHTML(p.nombre)}</div>
-                  <div class="text-[10px] text-tierra-600">${formatearMoneda(p.precio)} c/u</div>
-                </div>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  data-inv-prod-id="${escaparHTML(p.id)}"
-                  value="${val}"
-                  class="inp-inv-semanal w-20 rounded-xl border border-tierra-200 bg-crema-50 px-2.5 py-1.5 text-right text-xs sm:text-sm font-extrabold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
-                />
-              </div>
-            `;
-          }).join('');
-        }
-      }
-
-      if (inpFecha && !inpFecha.value) {
-        inpFecha.value = info.fechaInicio || obtenerFechaHoyLocalYYYYMMDD();
-      }
-      if (inpNota && document.getElementById('contenedorEditorInventario')?.classList.contains('hidden')) {
-        inpNota.value = info.nota || '';
-      }
-
-      if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
-        cardsBox.innerHTML = `
-          <div class="sm:col-span-2 lg:col-span-3 rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-center text-xs text-tierra-600">
-            Agrega productos en la pestaña <strong>Productos</strong> y luego toca <strong>"Cargar / Editar stock"</strong> para llevar el control semanal.
-          </div>
-        `;
-        return;
-      }
-
-      if (!tieneAlgunaCarga) {
-        cardsBox.innerHTML = `
-          <div class="sm:col-span-2 lg:col-span-3 rounded-2xl bg-crema-100 border border-tierra-200 p-3.5 text-center text-xs text-tierra-700">
-            Aún no has cargado la existencia de esta semana. Toca <strong>"Cargar / Editar stock"</strong> arriba para anotar cuántas unidades llevas de cada producto.
-          </div>
-        `;
-        return;
-      }
-
-const semanasExpandidasStock = new Set();
+    const semanasExpandidasStock = new Set();
     let semanaInicializadaStock = false;
 
     function obtenerMesActualYYYYMM() {
@@ -3564,9 +3489,24 @@ const semanasExpandidasStock = new Set();
       return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
     }
 
+    function normalizarFechaAISO(fechaStr) {
+      if (!fechaStr || typeof fechaStr !== 'string') return '';
+      const limpia = fechaStr.trim();
+      const isoMatch = limpia.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+      const latMatch = limpia.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (latMatch) {
+        const d = latMatch[1].padStart(2, '0');
+        const m = latMatch[2].padStart(2, '0');
+        return `${latMatch[3]}-${m}-${d}`;
+      }
+      return obtenerFechaSoloYYYYMMDD(limpia);
+    }
+
     function obtenerClaveSemanaLunesYYYYMMDD(fechaYYYYMMDD) {
-      if (!fechaYYYYMMDD || fechaYYYYMMDD.length < 10) return '';
-      const parts = fechaYYYYMMDD.split('-').map(Number);
+      const iso = normalizarFechaAISO(fechaYYYYMMDD);
+      if (!iso || iso.length < 10) return '';
+      const parts = iso.split('-').map(Number);
       if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return '';
       const d = new Date(parts[0], parts[1] - 1, parts[2]);
       const diaSemana = d.getDay(); // 0=Dom, 1=Lun ... 6=Sab
@@ -3616,7 +3556,7 @@ const semanasExpandidasStock = new Set();
 
       (estadoApp.clientes || []).forEach((c) => {
         (c.ventas || []).forEach((v) => {
-          const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
+          const dia = normalizarFechaAISO(v.fecha);
           if (!dia) return;
           const vSemKey = obtenerClaveSemanaLunesYYYYMMDD(dia) || dia;
           if (vSemKey === semKey) ventasEnSemana += 1;
@@ -3637,7 +3577,7 @@ const semanasExpandidasStock = new Set();
         if (!Array.isArray(c.ventas)) return;
         const antes = c.ventas.length;
         c.ventas = c.ventas.filter((v) => {
-          const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
+          const dia = normalizarFechaAISO(v.fecha);
           if (!dia) return true;
           const vSemKey = obtenerClaveSemanaLunesYYYYMMDD(dia) || dia;
           return vSemKey !== semKey;
@@ -3678,7 +3618,7 @@ const semanasExpandidasStock = new Set();
 
       (estadoApp.clientes || []).forEach((c) => {
         (c.ventas || []).forEach((v) => {
-          const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
+          const dia = normalizarFechaAISO(v.fecha);
           if (!dia) return;
           const mesVenta = dia.slice(0, 7);
           const semKey = obtenerClaveSemanaLunesYYYYMMDD(dia) || dia;
@@ -3887,6 +3827,81 @@ const semanasExpandidasStock = new Set();
       }).join('');
     }
 
+    function renderInventarioSemanal() {
+      const cardsBox = document.getElementById('resumenInventarioSemanalCards');
+      const subEl = document.getElementById('subtituloInventarioSemanal');
+      const inputsBox = document.getElementById('listaInputsInventarioSemanal');
+      const inpFecha = document.getElementById('inputFechaInicioSemana');
+      const inpNota = document.getElementById('inputNotaSemana');
+      if (!cardsBox) return;
+
+      const info = calcularEstadoInventarioSemanal();
+      const tieneAlgunaCarga = Boolean(info.fechaInicio) && info.resumen.some((r) => r.inicial > 0 || r.vendido > 0);
+
+      if (subEl) {
+        if (info.fechaInicio) {
+          subEl.textContent = `Semana desde ${formatearFechaLegible(info.fechaInicio)}${info.nota ? ' · ' + info.nota : ''} · Descuento automático con cada venta.`;
+        } else {
+          subEl.textContent = 'Coloca con qué cantidad de cada producto arrancan la ruta esta semana y se descontará al vender.';
+        }
+      }
+
+      if (inputsBox) {
+        if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
+          inputsBox.innerHTML = `
+            <div class="sm:col-span-2 text-xs text-tierra-600 py-2">
+              Primero crea tus productos en la pestaña <strong>Productos</strong> para poder cargar cantidades semanales.
+            </div>
+          `;
+        } else {
+          const cants = (estadoApp.inventarioSemanal && estadoApp.inventarioSemanal.cantidades) || {};
+          inputsBox.innerHTML = estadoApp.productos.map((p) => {
+            const val = Math.max(0, Number(cants[p.id]) || 0);
+            return `
+              <div class="rounded-xl bg-white border border-tierra-200 px-3 py-2 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="text-xs font-extrabold text-tierra-900 truncate">${escaparHTML(p.nombre)}</div>
+                  <div class="text-[10px] text-tierra-600">${formatearMoneda(p.precio)} c/u</div>
+                </div>
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  data-inv-prod-id="${escaparHTML(p.id)}"
+                  value="${val}"
+                  class="inp-inv-semanal w-20 rounded-xl border border-tierra-200 bg-crema-50 px-2.5 py-1.5 text-right text-xs sm:text-sm font-extrabold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                />
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      if (inpFecha && !inpFecha.value) {
+        inpFecha.value = info.fechaInicio || obtenerFechaHoyLocalYYYYMMDD();
+      }
+      if (inpNota && document.getElementById('contenedorEditorInventario')?.classList.contains('hidden')) {
+        inpNota.value = info.nota || '';
+      }
+
+      if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
+        cardsBox.innerHTML = `
+          <div class="sm:col-span-2 lg:col-span-3 rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-center text-xs text-tierra-600">
+            Agrega productos en la pestaña <strong>Productos</strong> y luego toca <strong>"Cargar / Editar stock"</strong> para llevar el control semanal.
+          </div>
+        `;
+        return;
+      }
+
+      if (!tieneAlgunaCarga) {
+        cardsBox.innerHTML = `
+          <div class="sm:col-span-2 lg:col-span-3 rounded-2xl bg-crema-100 border border-tierra-200 p-3.5 text-center text-xs text-tierra-700">
+            Aún no has cargado la existencia de esta semana. Toca <strong>"Cargar / Editar stock"</strong> arriba para anotar cuántas unidades llevas de cada producto.
+          </div>
+        `;
+        return;
+      }
+
                 cardsBox.innerHTML = info.resumen.map((item) => {
         const agotado = item.inicial > 0 && item.restante <= 0;
         const bajo = item.inicial > 0 && item.restante > 0 && item.restante <= Math.max(2, Math.ceil(item.inicial * 0.2));
@@ -4025,7 +4040,7 @@ const semanasExpandidasStock = new Set();
 
       estadoApp.clientes.forEach((c) => {
         (c.ventas || []).forEach((v) => {
-          const dia = obtenerFechaSoloYYYYMMDD(v.fecha);
+          const dia = normalizarFechaAISO(v.fecha);
           if (dia) fechasSet.add(dia);
           todasVentas.push({
             clienteId: c.id,
