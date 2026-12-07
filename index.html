@@ -5766,10 +5766,14 @@
 
       const mensaje = [
         `Hola${cli.encargado ? ' ' + cli.encargado : ''}, le saludamos de La Colmena.`,
-        `Bodega: ${cli.nombre} (${cli.zona || 'General'}).`,
         `Saldo pendiente por cobrar: ${formatearMoneda(res.deudaPendiente)}.${detalleItems}`,
         ``,
-        `Datos para Pago Móvil / transferencia:`,
+        `Acá el pago móvil:`,
+        ``,
+        `0102`,
+        `25102144`,
+        `04124343646`,
+        ``,
         `Indique su referencia al realizar el pago. ¡Muchas gracias!`
       ].join('\n');
 
