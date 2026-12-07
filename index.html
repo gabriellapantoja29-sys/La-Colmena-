@@ -5761,19 +5761,18 @@
       });
 
       const detalleItems = pendientes.length > 0
-        ? `\nDetalle pendiente:\n${pendientes.join('\n')}`
+        ? `Detalle pendiente:\n${pendientes.join('\n')}`
         : '';
 
       const mensaje = [
         `Hola${cli.encargado ? ' ' + cli.encargado : ''}, le saludamos de La Colmena.`,
-        `Saldo pendiente por cobrar: ${formatearMoneda(res.deudaPendiente)}.${detalleItems}`,
+        ...(detalleItems ? [detalleItems] : []),
+        `Saldo pendiente por cobrar: ${formatearMoneda(res.deudaPendiente)}.`,
         ``,
         `Acá el pago móvil:`,
-        ``,
         `0102`,
         `25102144`,
         `04124343646`,
-        ``,
         `Indique su referencia al realizar el pago. ¡Muchas gracias!`
       ].join('\n');
 
