@@ -263,6 +263,37 @@
     .leaflet-container {
       background: #EAE5DC;
     }
+    .colmena-pin-wrapper {
+      background: transparent !important;
+      border: none !important;
+    }
+    .colmena-pin {
+      width: 32px;
+      height: 40px;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translate(-16px, -40px);
+    }
+    .colmena-pin-head {
+      width: 30px;
+      height: 30px;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      border: 2.5px solid #FFFDF9;
+      box-shadow: 0 3px 8px rgba(31, 17, 11, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .colmena-pin-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 9999px;
+      background: #FFFDF9;
+      transform: rotate(45deg);
+    }
 
     html.dark-mode body {
       background-color: #140D09;
@@ -5468,6 +5499,187 @@
       );
     }
 
+    const TILE_CACHE_DB_NAME = 'la_colmena_map_tiles_v1';
+    const TILE_CACHE_STORE = 'tiles';
+    const TILE_MEM_CACHE = new Map();
+    let tileDbPromise = null;
+
+    function abrirCacheTilesDB() {
+      if (tileDbPromise) return tileDbPromise;
+      tileDbPromise = new Promise((resolve) => {
+        try {
+          if (typeof indexedDB === 'undefined') return resolve(null);
+          const req = indexedDB.open(TILE_CACHE_DB_NAME, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(TILE_CACHE_STORE)) {
+              db.createObjectStore(TILE_CACHE_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+      return tileDbPromise;
+    }
+
+    async function leerTileCacheado(key) {
+      if (TILE_MEM_CACHE.has(key)) return TILE_MEM_CACHE.get(key);
+      const db = await abrirCacheTilesDB();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(TILE_CACHE_STORE, 'readonly');
+          const store = tx.objectStore(TILE_CACHE_STORE);
+          const req = store.get(key);
+          req.onsuccess = () => {
+            const val = req.result || null;
+            if (val) TILE_MEM_CACHE.set(key, val);
+            resolve(val);
+          };
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function guardarTileCacheado(key, blob) {
+      if (!blob) return;
+      try {
+        const db = await abrirCacheTilesDB();
+        if (!db) return;
+        const tx = db.transaction(TILE_CACHE_STORE, 'readwrite');
+        tx.objectStore(TILE_CACHE_STORE).put(blob, key);
+      } catch (e) {}
+    }
+
+    function crearCapaCacheable(layerKey, urlTemplate, options = {}) {
+      if (typeof L === 'undefined') return null;
+      const CacheableTileLayer = L.TileLayer.extend({
+        createTile: function (coords, done) {
+          const tile = document.createElement('img');
+          tile.alt = '';
+          tile.setAttribute('role', 'presentation');
+          const url = this.getTileUrl(coords);
+          const cacheKey = `${layerKey}_${coords.z}_${coords.x}_${coords.y}`;
+          let createdObjectUrl = null;
+
+          const cleanupUrl = () => {
+            if (createdObjectUrl) {
+              setTimeout(() => {
+                try { URL.revokeObjectURL(createdObjectUrl); } catch (e) {}
+              }, 4000);
+            }
+          };
+
+          leerTileCacheado(cacheKey).then(async (cachedBlob) => {
+            if (cachedBlob instanceof Blob && cachedBlob.size > 0) {
+              createdObjectUrl = URL.createObjectURL(cachedBlob);
+              tile.onload = () => { cleanupUrl(); done(null, tile); };
+              tile.onerror = () => { cleanupUrl(); done(null, tile); };
+              tile.src = createdObjectUrl;
+              return;
+            }
+
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+              done(null, tile);
+              return;
+            }
+
+            try {
+              const resp = await fetch(url, { mode: 'cors' });
+              if (!resp.ok) {
+                tile.src = url;
+                tile.onload = () => done(null, tile);
+                tile.onerror = () => done(null, tile);
+                return;
+              }
+              const blob = await resp.blob();
+              if (blob && blob.size > 0) {
+                guardarTileCacheado(cacheKey, blob);
+                createdObjectUrl = URL.createObjectURL(blob);
+                tile.onload = () => { cleanupUrl(); done(null, tile); };
+                tile.onerror = () => { cleanupUrl(); done(null, tile); };
+                tile.src = createdObjectUrl;
+              } else {
+                done(null, tile);
+              }
+            } catch (err) {
+              tile.src = url;
+              tile.onload = () => done(null, tile);
+              tile.onerror = () => done(null, tile);
+            }
+          }).catch(() => {
+            tile.src = url;
+            tile.onload = () => done(null, tile);
+            tile.onerror = () => done(null, tile);
+          });
+
+          return tile;
+        }
+      });
+
+      return new CacheableTileLayer(urlTemplate, {
+        maxZoom: 20,
+        maxNativeZoom: 19,
+        crossOrigin: true,
+        ...options
+      });
+    }
+
+    function crearIconoPinBodega(tieneDeuda) {
+      const colorFondo = tieneDeuda ? '#BE4D31' : '#287D5A';
+      return L.divIcon({
+        className: 'colmena-pin-wrapper',
+        iconSize: [32, 40],
+        iconAnchor: [16, 40],
+        popupAnchor: [0, -38],
+        html: `<div class="colmena-pin"><div class="colmena-pin-head" style="background:${colorFondo};"><div class="colmena-pin-dot"></div></div></div>`
+      });
+    }
+
+    async function eliminarUbicacionBodegaDesdePin(clienteId) {
+      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
+      if (!cli) return;
+      const confirmar = window.confirm(
+        `¿Estás segura de que deseas eliminar la ubicación guardada en el mapa para "${cli.nombre}"?`
+      );
+      if (!confirmar) return;
+
+      cli.lat = null;
+      cli.lng = null;
+      cli.linkUbicacion = '';
+      if (bodegaRutaSeleccionadaId === cli.id) {
+        bodegaRutaSeleccionadaId = null;
+        if (capaRutaLeaflet) capaRutaLeaflet.clearLayers();
+        const panelRuta = document.getElementById('panelRutaBodega');
+        if (panelRuta) panelRuta.classList.add('hidden');
+      }
+      registrarBitacoraCliente(cli, 'Eliminó la ubicación desde el pin del mapa');
+      await persistirCambios(`Ubicación de "${cli.nombre}" eliminada.`);
+      poblarSelectorBodegasMapa();
+      renderMapaYListaGPS();
+    }
+
+    async function trazarRutaDesdeMiUbicacionHastaBodega(clienteId) {
+      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
+      if (!cli || !Number.isFinite(cli.lat) || !Number.isFinite(cli.lng)) {
+        mostrarToast('Esta bodega no tiene una ubicación marcada en el mapa.', 'error');
+        return;
+      }
+      bodegaRutaSeleccionadaId = cli.id;
+      if (mapaLeafletInstance) {
+        mapaLeafletInstance.closePopup();
+      }
+      await trazarRutaEnLaApp(true);
+    }
+
+    window.__laColmenaEliminarPin = eliminarUbicacionBodegaDesdePin;
+    window.__laColmenaRutaDesdePin = trazarRutaDesdeMiUbicacionHastaBodega;
+
     function inicializarMapaLeafletSiExiste() {
       const divMapa = document.getElementById('mapaGeneralLeaflet');
       if (!divMapa || typeof L === 'undefined') return null;
@@ -5478,32 +5690,36 @@
           maxZoom: 20
         }).setView([10.1869, -67.4569], 13);
 
-        const capaCalles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap',
-          maxZoom: 20,
-          maxNativeZoom: 19
+        const capaNitidaCalles = crearCapaCacheable('osm_nitido', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
         });
 
-        const capaSatelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri World Imagery',
-          maxZoom: 20,
-          maxNativeZoom: 19
+        const capaSoloCalles = crearCapaCacheable('solo_calles', 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; CartoDB'
         });
 
-        const capaNombresSatelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri',
-          maxZoom: 20,
-          maxNativeZoom: 19
+        const capaCallesClaras = crearCapaCacheable('carto_light', 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; CartoDB'
+        });
+
+        const capaSatelite = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri World Imagery'
+        });
+
+        const capaNombresSatelite = crearCapaCacheable('esri_labels', 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri'
         });
 
         const grupoSateliteConCalles = L.layerGroup([capaSatelite, capaNombresSatelite]);
 
-        capaCalles.addTo(mapaLeafletInstance);
+        capaNitidaCalles.addTo(mapaLeafletInstance);
 
         L.control.layers(
           {
-            'Calles (OSM)': capaCalles,
-            'Satélite + Calles': grupoSateliteConCalles
+            'Nítido (Calles + Detalle · Offline)': capaNitidaCalles,
+            'Solo Calles (Offline)': capaSoloCalles,
+            'Calles Claras (Offline)': capaCallesClaras,
+            'Satélite + Calles (Offline)': grupoSateliteConCalles
           },
           null,
           { position: 'topright', collapsed: false }
@@ -5554,30 +5770,26 @@
         conCoords.forEach((c) => {
           const res = calcularResumenCliente(c);
           const tieneDeuda = res.deudaPendiente > 0.005;
-          const colorPin = tieneDeuda ? '#BE4D31' : '#287D5A';
-          const linkGuardado = obtenerLinkUbicacionCliente(c);
-          const urlMaps = linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(c.lat + ',' + c.lng)}`;
 
-          const marker = L.circleMarker([c.lat, c.lng], {
-            radius: 11,
-            fillColor: colorPin,
-            color: '#FFFDF9',
-            weight: 2.5,
-            opacity: 1,
-            fillOpacity: 0.95
+          const marker = L.marker([c.lat, c.lng], {
+            icon: crearIconoPinBodega(tieneDeuda)
           });
 
+          const cliIdEsc = escaparHTML(c.id);
           marker.bindPopup(`
-            <div style="min-width:170px;font-size:12px;line-height:1.4;">
-              <div style="font-weight:800;color:#2E1A12;">${escaparHTML(c.nombre)}</div>
+            <div style="min-width:195px;font-size:12px;line-height:1.4;">
+              <div style="font-weight:800;color:#2E1A12;font-size:13px;">${escaparHTML(c.nombre)}</div>
               <div style="color:#633A29;font-size:11px;">Zona: ${escaparHTML(c.zona || 'General')}</div>
-              <div style="margin-top:4px;font-weight:700;color:${tieneDeuda ? '#9E3E26' : '#1F6347'};">
-                ${tieneDeuda ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
+              <div style="margin-top:4px;font-weight:800;color:${tieneDeuda ? '#9E3E26' : '#1F6347'};">
+                ${tieneDeuda ? 'Debe: ' + formatearMoneda(res.deudaPendiente) : 'Debe: $0.00 (Al día)'}
               </div>
-              <div style="margin-top:6px;">
-                <a href="${escaparHTML(urlMaps)}" target="_blank" rel="noopener noreferrer" style="font-weight:700;color:#287D5A;text-decoration:underline;">
-                  Abrir en Google Maps
-                </a>
+              <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;">
+                <button type="button" onclick="window.__laColmenaRutaDesdePin('${cliIdEsc}')" style="width:100%;padding:6px 8px;border-radius:10px;background:#287D5A;color:#FFFFFF;font-weight:800;font-size:11px;cursor:pointer;border:none;">
+                  Marcar ruta desde mi ubicación
+                </button>
+                <button type="button" onclick="window.__laColmenaEliminarPin('${cliIdEsc}')" style="width:100%;padding:6px 8px;border-radius:10px;background:#FCECE8;color:#9E3E26;font-weight:800;font-size:11px;cursor:pointer;border:1px solid rgba(158,62,38,0.35);">
+                  🗑 Eliminar ubicación
+                </button>
               </div>
             </div>
           `);
