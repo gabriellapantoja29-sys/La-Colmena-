@@ -772,40 +772,56 @@
     <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-5">
 
       <!-- KPIs GLOBALES -->
-      <section aria-label="Resumen general de cuentas" class="grid grid-cols-3 gap-2.5 sm:gap-4">
-        <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-terracota-500/35 shadow-2xs">
-          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-terracota-600">
-            Por Cobrar
+      <section aria-label="Resumen general de cuentas" class="space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <div id="kpiSemanaActivaTexto" class="text-[11px] font-bold text-tierra-700">
+            Semana actual · Sin fecha de inicio
           </div>
-          <div id="kpiDeudaTotal" class="text-lg sm:text-2xl font-extrabold text-terracota-600 mt-0.5">
-            $0.00
-          </div>
-          <div id="kpiClientesConDeuda" class="text-[11px] text-tierra-600 mt-0.5 truncate">
-            0 bodegas deben
-          </div>
+          <button
+            type="button"
+            data-action="reiniciar-inventario-semanal"
+            class="px-3 py-1 rounded-xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-[11px] font-extrabold transition cursor-pointer"
+            title="Iniciar nueva semana en cero (mantiene las deudas anteriores)"
+          >
+            Nueva semana
+          </button>
         </div>
 
-        <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-salvia-500/35 shadow-2xs">
-          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-salvia-600">
-            Cobrado
+        <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
+          <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-terracota-500/35 shadow-2xs">
+            <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-terracota-600">
+              Por Cobrar
+            </div>
+            <div id="kpiDeudaTotal" class="text-lg sm:text-2xl font-extrabold text-terracota-600 mt-0.5">
+              $0.00
+            </div>
+            <div id="kpiClientesConDeuda" class="text-[11px] text-tierra-600 mt-0.5 truncate">
+              0 bodegas deben
+            </div>
           </div>
-          <div id="kpiCobradoTotal" class="text-lg sm:text-2xl font-extrabold text-salvia-600 mt-0.5">
-            $0.00
-          </div>
-          <div id="kpiTotalBodegas" class="text-[11px] text-tierra-600 mt-0.5 truncate">
-            0 bodegas activas
-          </div>
-        </div>
 
-        <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-tierra-200 shadow-2xs">
-          <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-tierra-700">
-            Vendido
+          <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-salvia-500/35 shadow-2xs">
+            <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-salvia-600">
+              Cobrado (Sem.)
+            </div>
+            <div id="kpiCobradoTotal" class="text-lg sm:text-2xl font-extrabold text-salvia-600 mt-0.5">
+              $0.00
+            </div>
+            <div id="kpiTotalBodegas" class="text-[11px] text-tierra-600 mt-0.5 truncate">
+              0 bodegas activas
+            </div>
           </div>
-          <div id="kpiVendidoTotal" class="text-lg sm:text-2xl font-extrabold text-tierra-900 mt-0.5">
-            $0.00
-          </div>
-          <div id="kpiItemsPendientes" class="text-[11px] text-tierra-600 mt-0.5 truncate">
-            0 ítems pendientes
+
+          <div class="bg-crema-50 rounded-2xl sm:rounded-3xl p-3 sm:p-4 border border-tierra-200 shadow-2xs">
+            <div class="text-[10px] sm:text-xs font-bold uppercase tracking-wide text-tierra-700">
+              Vendido (Sem.)
+            </div>
+            <div id="kpiVendidoTotal" class="text-lg sm:text-2xl font-extrabold text-tierra-900 mt-0.5">
+              $0.00
+            </div>
+            <div id="kpiItemsPendientes" class="text-[11px] text-tierra-600 mt-0.5 truncate">
+              0 ítems pendientes
+            </div>
           </div>
         </div>
       </section>
@@ -2922,22 +2938,62 @@
       return { totalComprado, totalPagado, deudaPendiente, itemsPendientes };
     }
 
+    function obtenerInicioSemanaKPI() {
+      const fInv = (estadoApp.inventarioSemanal && estadoApp.inventarioSemanal.fechaInicio || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(fInv)) return fInv;
+
+      const hoy = new Date();
+      const dia = hoy.getDay();
+      const diffLunes = dia === 0 ? -6 : 1 - dia;
+      const lunes = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() + diffLunes);
+      const yyyy = lunes.getFullYear();
+      const mm = String(lunes.getMonth() + 1).padStart(2, '0');
+      const dd = String(lunes.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}`;
+    }
+
     function renderKPIs() {
-      let porCobrar = 0;
-      let cobrado = 0;
-      let vendido = 0;
+      const inicioSemana = obtenerInicioSemanaKPI();
+      let porCobrarTotal = 0;
+      let deudaSemanasPasadas = 0;
+      let cobradoSemana = 0;
+      let vendidoSemana = 0;
       let clientesConDeuda = 0;
-      let itemsPendientes = 0;
+      let itemsPendientesSemana = 0;
 
       estadoApp.clientes.forEach((c) => {
-        const res = calcularResumenCliente(c);
-        porCobrar += res.deudaPendiente;
-        cobrado += res.totalPagado;
-        vendido += res.totalComprado;
-        itemsPendientes += res.itemsPendientes;
-        if (res.deudaPendiente > 0.005) clientesConDeuda += 1;
+        let deudaCliente = 0;
+        const ventas = Array.isArray(c.ventas) ? c.ventas : [];
+
+        ventas.forEach((v) => {
+          const fechaVenta = String(v.fecha || '').slice(0, 10);
+          const esEstaSemana = !inicioSemana || (fechaVenta && fechaVenta >= inicioSemana);
+          const items = Array.isArray(v.items) ? v.items : [];
+
+          items.forEach((it) => {
+            const subtotal = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+
+            if (esEstaSemana) {
+              vendidoSemana += subtotal;
+              if (it.estado === 'PAGADO') {
+                cobradoSemana += subtotal;
+              } else {
+                porCobrarTotal += subtotal;
+                deudaCliente += subtotal;
+                itemsPendientesSemana += 1;
+              }
+            } else if (it.estado !== 'PAGADO') {
+              porCobrarTotal += subtotal;
+              deudaSemanasPasadas += subtotal;
+              deudaCliente += subtotal;
+            }
+          });
+        });
+
+        if (deudaCliente > 0.005) clientesConDeuda += 1;
       });
 
+      const elSemTxt = document.getElementById('kpiSemanaActivaTexto');
       const elDeuda = document.getElementById('kpiDeudaTotal');
       const elCliDeuda = document.getElementById('kpiClientesConDeuda');
       const elCobrado = document.getElementById('kpiCobradoTotal');
@@ -2945,12 +3001,19 @@
       const elVendido = document.getElementById('kpiVendidoTotal');
       const elItemsPend = document.getElementById('kpiItemsPendientes');
 
-      if (elDeuda) elDeuda.textContent = formatearMoneda(porCobrar);
-      if (elCliDeuda) elCliDeuda.textContent = `${clientesConDeuda} ${clientesConDeuda === 1 ? 'bodega debe' : 'bodegas deben'}`;
-      if (elCobrado) elCobrado.textContent = formatearMoneda(cobrado);
+      if (elSemTxt) {
+        elSemTxt.textContent = `Semana activa desde ${formatearFechaLegible(inicioSemana)}`;
+      }
+      if (elDeuda) elDeuda.textContent = formatearMoneda(porCobrarTotal);
+      if (elCliDeuda) {
+        elCliDeuda.textContent = deudaSemanasPasadas > 0.005
+          ? `${clientesConDeuda} ${clientesConDeuda === 1 ? 'bodega' : 'bodegas'} (${formatearMoneda(deudaSemanasPasadas)} ant.)`
+          : `${clientesConDeuda} ${clientesConDeuda === 1 ? 'bodega debe' : 'bodegas deben'}`;
+      }
+      if (elCobrado) elCobrado.textContent = formatearMoneda(cobradoSemana);
       if (elTotalBod) elTotalBod.textContent = `${estadoApp.clientes.length} ${estadoApp.clientes.length === 1 ? 'bodega activa' : 'bodegas activas'}`;
-      if (elVendido) elVendido.textContent = formatearMoneda(vendido);
-      if (elItemsPend) elItemsPend.textContent = `${itemsPendientes} ${itemsPendientes === 1 ? 'ítem pendiente' : 'ítems pendientes'}`;
+      if (elVendido) elVendido.textContent = formatearMoneda(vendidoSemana);
+      if (elItemsPend) elItemsPend.textContent = `${itemsPendientesSemana} ${itemsPendientesSemana === 1 ? 'ítem pend. sem.' : 'ítems pend. sem.'}`;
     }
 
     function poblarSelectoresZona() {
