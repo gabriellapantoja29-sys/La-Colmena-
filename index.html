@@ -2203,6 +2203,7 @@
               localStorage.setItem('la_colmena_usuarios_offline_v1', JSON.stringify(mapa));
             } catch (e) {}
             window.abrirAppConUsuario({ email: user.email, uid: user.uid, tipo: 'nube' }, false);
+            sincronizarConNube(false);
           }
         });
 
@@ -2239,10 +2240,11 @@
                 const tsNuevo = Number(it.estadoUpdatedAt) || 0;
                 if (tsNuevo > tsPrev) {
                   mapaItems.set(it.id, { ...existente, ...it });
-                } else if (tsNuevo === tsPrev) {
-                  mapaItems.set(it.id, { ...existente, ...it });
-                } else {
+                } else if (tsNuevo < tsPrev) {
                   mapaItems.set(it.id, { ...it, ...existente, estado: existente.estado, estadoUpdatedAt: tsPrev });
+                } else {
+                  const estadoResuelto = (it.estado === 'PAGADO' || existente.estado === 'PAGADO') ? 'PAGADO' : 'PENDIENTE';
+                  mapaItems.set(it.id, { ...existente, ...it, estado: estadoResuelto, estadoUpdatedAt: tsNuevo });
                 }
               }
             });
@@ -2446,9 +2448,13 @@
       if (!guardandoDesdeNube && usuarioActual && usuarioActual.tipo === 'nube') {
         marcarPendienteSync(true);
         if (timerSyncNube) clearTimeout(timerSyncNube);
-        timerSyncNube = setTimeout(() => {
+        timerSyncNube = setTimeout(async () => {
           timerSyncNube = null;
-          sincronizarConNube(false);
+          if (!firebaseDbInstance || !window.__laColmenaFb) {
+            await inicializarFirebaseSiHayConfig();
+            suscribirNubeSiAplica();
+          }
+          await sincronizarConNube(false);
         }, 120);
       }
       return Promise.resolve();
@@ -3900,21 +3906,22 @@
       }
 
       const seleccionados = obtenerItemsSeleccionadosNuevaVenta();
+      const ahora = obtenerFechaHoraActual();
+      const ahoraMs = Date.now();
       const itemsVenta = seleccionados.map((selItem) => ({
         id: generarId('itm'),
         productoId: selItem.productoId,
         nombre: selItem.nombre,
         cantidad: Math.max(1, Number(selItem.cantidad) || 1),
         precioUnitario: Number(selItem.precioUnitario) || 0,
-        estado: estadoInicial
+        estado: estadoInicial,
+        estadoUpdatedAt: ahoraMs
       }));
 
       if (itemsVenta.length === 0) {
         mostrarToast('Agrega al menos un producto a la venta.', 'error');
         return;
       }
-
-      const ahora = obtenerFechaHoraActual();
 
       if (!Array.isArray(estadoApp.clientes[cliIdx].ventas)) {
         estadoApp.clientes[cliIdx].ventas = [];
@@ -6480,7 +6487,7 @@
         inicializarFirebaseSiHayConfig().then((ok) => {
           if (ok) {
             suscribirNubeSiAplica();
-            if (hayPendienteSync()) sincronizarConNube(true);
+            sincronizarConNube(hayPendienteSync());
           }
         }).catch(() => {});
         return;
