@@ -1948,7 +1948,8 @@
               nombre: String(it.nombre || 'Producto'),
               cantidad: Math.max(1, Number(it.cantidad) || 1),
               precioUnitario: Math.max(0, Number(it.precioUnitario) || 0),
-              estado: it.estado === 'PAGADO' ? 'PAGADO' : 'PENDIENTE'
+              estado: it.estado === 'PAGADO' ? 'PAGADO' : 'PENDIENTE',
+              estadoUpdatedAt: Number(it.estadoUpdatedAt) || 0
             }))
           };
         });
@@ -2229,7 +2230,21 @@
               if (it && it.id) mapaItems.set(it.id, { ...it });
             });
             (Array.isArray(v.items) ? v.items : []).forEach((it) => {
-              if (it && it.id) mapaItems.set(it.id, { ...it });
+              if (!it || !it.id) return;
+              const existente = mapaItems.get(it.id);
+              if (!existente) {
+                mapaItems.set(it.id, { ...it });
+              } else {
+                const tsPrev = Number(existente.estadoUpdatedAt) || 0;
+                const tsNuevo = Number(it.estadoUpdatedAt) || 0;
+                if (tsNuevo > tsPrev) {
+                  mapaItems.set(it.id, { ...existente, ...it });
+                } else if (tsNuevo === tsPrev) {
+                  mapaItems.set(it.id, { ...existente, ...it });
+                } else {
+                  mapaItems.set(it.id, { ...it, ...existente, estado: existente.estado, estadoUpdatedAt: tsPrev });
+                }
+              }
             });
             prev.items = Array.from(mapaItems.values());
             if (v.fecha) prev.fecha = v.fecha;
@@ -2937,8 +2952,30 @@
 
       return `
         <div class="space-y-2.5">
-          <div class="text-[11px] font-extrabold uppercase tracking-wide text-tierra-700">
-            Historial por entrega / semana (toca estado para alternar Pendiente / Pagado)
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-[11px] font-extrabold uppercase tracking-wide text-tierra-700">
+              Historial por entrega / semana (toca estado para alternar Pendiente / Pagado)
+            </div>
+            ${(() => {
+              let pendTotalCli = 0;
+              ventasOrdenadas.forEach((v) => {
+                (v.items || []).forEach((it) => {
+                  if (it.estado !== 'PAGADO') {
+                    pendTotalCli += (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+                  }
+                });
+              });
+              return pendTotalCli > 0 ? `
+                <button
+                  type="button"
+                  data-action="pagar-todo-cliente"
+                  data-cliente-id="${escaparHTML(clienteId)}"
+                  class="px-3 py-1.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-[11px] font-extrabold transition cursor-pointer shadow-xs"
+                >
+                  Cobrar todo (${formatearMoneda(pendTotalCli)})
+                </button>
+              ` : '';
+            })()}
           </div>
           <div class="space-y-2.5">
             ${ventasOrdenadas.map((v, idxEntrega) => {
@@ -2958,8 +2995,18 @@
                     <div class="font-extrabold text-tierra-900">
                       ${etiquetaEntrega} · <span class="font-semibold text-tierra-600">${escaparHTML(v.fecha || '')}</span>
                     </div>
-                    <div class="font-bold ${pendEntrega > 0 ? 'text-terracota-700' : 'text-salvia-700'}">
-                      ${pendEntrega > 0 ? 'Debe ' + formatearMoneda(pendEntrega) + ' de esta entrega' : 'Entrega al día (' + formatearMoneda(totEntrega) + ')'}
+                    <div class="flex items-center gap-2 font-bold ${pendEntrega > 0 ? 'text-terracota-700' : 'text-salvia-700'}">
+                      <span>${pendEntrega > 0 ? 'Debe ' + formatearMoneda(pendEntrega) + ' de esta entrega' : 'Entrega al día (' + formatearMoneda(totEntrega) + ')'}</span>
+                      ${pendEntrega > 0 ? `
+                        <button
+                          type="button"
+                          data-action="pagar-entrega"
+                          data-venta-id="${escaparHTML(v.id)}"
+                          class="px-2.5 py-1 rounded-lg bg-salvia-600 hover:bg-salvia-700 text-white text-[10px] font-extrabold transition cursor-pointer shadow-xs"
+                        >
+                          Cobrar entrega
+                        </button>
+                      ` : ''}
                     </div>
                   </div>
                   ${v.nota ? `<div class="px-1 text-[11px] text-tierra-700 italic">Nota: ${escaparHTML(v.nota)}</div>` : ''}
@@ -3429,6 +3476,7 @@
 
     async function alternarEstadoItem(ventaId, itemId) {
       let cambiado = false;
+      const ahora = Date.now();
 
       estadoApp.clientes.forEach((c) => {
         (c.ventas || []).forEach((v) => {
@@ -3436,6 +3484,7 @@
             (v.items || []).forEach((it) => {
               if (it.id === itemId) {
                 it.estado = it.estado === 'PAGADO' ? 'PENDIENTE' : 'PAGADO';
+                it.estadoUpdatedAt = ahora;
                 registrarBitacoraCliente(c, `Marcó "${it.nombre}" como ${it.estado}`);
                 cambiado = true;
               }
@@ -3447,6 +3496,90 @@
       if (cambiado) {
         await persistirCambios('Estado del ítem actualizado.');
       }
+    }
+
+    async function marcarEntregaPagada(ventaId) {
+      let clienteObjetivo = null;
+      let totalCobrado = 0;
+      let cantidadItems = 0;
+      const ahora = Date.now();
+
+      estadoApp.clientes.forEach((c) => {
+        (c.ventas || []).forEach((v) => {
+          if (v.id === ventaId) {
+            clienteObjetivo = c;
+            (v.items || []).forEach((it) => {
+              if (it.estado !== 'PAGADO') {
+                totalCobrado += (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+                cantidadItems += 1;
+              }
+            });
+          }
+        });
+      });
+
+      if (!clienteObjetivo || cantidadItems === 0) return;
+
+      const confirmar = window.confirm(
+        `¿Marcar toda esta entrega de "${clienteObjetivo.nombre}" (${formatearMoneda(totalCobrado)}) como PAGADA?`
+      );
+      if (!confirmar) return;
+
+      (clienteObjetivo.ventas || []).forEach((v) => {
+        if (v.id === ventaId) {
+          (v.items || []).forEach((it) => {
+            if (it.estado !== 'PAGADO') {
+              it.estado = 'PAGADO';
+              it.estadoUpdatedAt = ahora;
+            }
+          });
+        }
+      });
+
+      registrarBitacoraCliente(
+        clienteObjetivo,
+        `Marcó entrega completa como PAGADA (${cantidadItems} ítems · ${formatearMoneda(totalCobrado)})`
+      );
+      await persistirCambios(`Entrega marcada como pagada (${formatearMoneda(totalCobrado)}).`);
+    }
+
+    async function marcarTodoClientePagado(clienteId) {
+      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
+      if (!cli) return;
+
+      let totalPendiente = 0;
+      let cantidadItems = 0;
+      (cli.ventas || []).forEach((v) => {
+        (v.items || []).forEach((it) => {
+          if (it.estado !== 'PAGADO') {
+            totalPendiente += (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+            cantidadItems += 1;
+          }
+        });
+      });
+
+      if (cantidadItems === 0) return;
+
+      const confirmar = window.confirm(
+        `¿Marcar toda la cuenta pendiente de "${cli.nombre}" (${formatearMoneda(totalPendiente)}) como PAGADA?`
+      );
+      if (!confirmar) return;
+
+      const ahora = Date.now();
+      (cli.ventas || []).forEach((v) => {
+        (v.items || []).forEach((it) => {
+          if (it.estado !== 'PAGADO') {
+            it.estado = 'PAGADO';
+            it.estadoUpdatedAt = ahora;
+          }
+        });
+      });
+
+      registrarBitacoraCliente(
+        cli,
+        `Liquidó cuenta pendiente completa (${cantidadItems} ítems · ${formatearMoneda(totalPendiente)})`
+      );
+      await persistirCambios(`Cuenta completa de "${cli.nombre}" marcada como pagada.`);
     }
 
     async function eliminarItemHistorial(ventaId, itemId) {
@@ -5986,6 +6119,10 @@
           copiarTextoWhatsApp();
         } else if (accion === 'alternar-item') {
           alternarEstadoItem(btn.getAttribute('data-venta-id'), btn.getAttribute('data-item-id'));
+        } else if (accion === 'pagar-entrega') {
+          marcarEntregaPagada(btn.getAttribute('data-venta-id'));
+        } else if (accion === 'pagar-todo-cliente') {
+          marcarTodoClientePagado(btn.getAttribute('data-cliente-id'));
         } else if (accion === 'eliminar-item') {
           eliminarItemHistorial(btn.getAttribute('data-venta-id'), btn.getAttribute('data-item-id'));
         } else if (accion === 'ajustar-prod-rapido') {
