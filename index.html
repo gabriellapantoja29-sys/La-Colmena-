@@ -1808,6 +1808,10 @@
           actualizadoPor: '',
           actualizadoEn: ''
         },
+        eliminaciones: {
+          ventas: {},
+          items: {}
+        },
         updatedAt: Date.now()
       };
     }
@@ -1927,6 +1931,42 @@
     function ocultarToast() {
       const box = document.getElementById('toastBox');
       if (box) box.classList.add('hidden');
+    }
+
+
+    function limpiarEliminacionesAntiguas(eliminaciones) {
+      const limite = Date.now() - (14 * 24 * 60 * 60 * 1000);
+      const out = { ventas: {}, items: {} };
+      if (!eliminaciones || typeof eliminaciones !== 'object') return out;
+
+      ['ventas', 'items'].forEach((tipo) => {
+        const origen = eliminaciones[tipo];
+        if (!origen || typeof origen !== 'object') return;
+        Object.keys(origen).forEach((id) => {
+          const ts = Number(origen[id]) || 0;
+          if (ts >= limite) {
+            out[tipo][id] = ts;
+          }
+        });
+      });
+      return out;
+    }
+
+    function registrarEliminacionHistorial(tipo, id, ts = Date.now()) {
+      if (!id || (tipo !== 'ventas' && tipo !== 'items')) return;
+      if (!estadoApp.eliminaciones || typeof estadoApp.eliminaciones !== 'object') {
+        estadoApp.eliminaciones = { ventas: {}, items: {} };
+      }
+      if (!estadoApp.eliminaciones[tipo] || typeof estadoApp.eliminaciones[tipo] !== 'object') {
+        estadoApp.eliminaciones[tipo] = {};
+      }
+      const prevTs = Number(estadoApp.eliminaciones[tipo][id]) || 0;
+      estadoApp.eliminaciones[tipo][id] = Math.max(prevTs, Number(ts) || Date.now());
+    }
+
+    function obtenerTimestampEliminacion(eliminacionesObj, tipo, id) {
+      if (!eliminacionesObj || !eliminacionesObj[tipo] || !id) return 0;
+      return Number(eliminacionesObj[tipo][id]) || 0;
     }
 
     function normalizarEstado(raw) {
@@ -2058,6 +2098,7 @@
       };
 
       limpio.updatedAt = Number(raw.updatedAt) || Date.now();
+      limpio.eliminaciones = limpiarEliminacionesAntiguas(raw.eliminaciones);
       return limpio;
     }
 
@@ -2214,24 +2255,48 @@
       }
     }
 
-    function fusionarVentasClienteSeguro(ventasBase, ventasEntrantes) {
+    function fusionarVentasClienteSeguro(ventasBase, ventasEntrantes, eliminacionesCombinadas = null) {
       const mapaVentas = new Map();
+      const delVentas = (eliminacionesCombinadas && eliminacionesCombinadas.ventas) || {};
+      const delItems = (eliminacionesCombinadas && eliminacionesCombinadas.items) || {};
+
+      const esVentaEliminada = (ventaObj) => {
+        if (!ventaObj || !ventaObj.id) return false;
+        const tsDel = Number(delVentas[ventaObj.id]) || 0;
+        if (!tsDel) return false;
+        const tsVenta = Number(ventaObj.updatedAt || ventaObj.createdAt) || 0;
+        return tsDel >= tsVenta;
+      };
+
+      const esItemEliminado = (itemObj, ventaObj) => {
+        if (!itemObj || !itemObj.id) return false;
+        const tsDelItem = Number(delItems[itemObj.id]) || 0;
+        const tsDelVenta = (ventaObj && ventaObj.id) ? (Number(delVentas[ventaObj.id]) || 0) : 0;
+        const tsDel = Math.max(tsDelItem, tsDelVenta);
+        if (!tsDel) return false;
+        const tsItem = Number(itemObj.estadoUpdatedAt || itemObj.updatedAt || itemObj.createdAt) || 0;
+        return tsDel >= tsItem;
+      };
+
       const agregarLista = (lista) => {
         (Array.isArray(lista) ? lista : []).forEach((v) => {
-          if (!v || !v.id) return;
+          if (!v || !v.id || esVentaEliminada(v)) return;
+          const itemsValidos = (Array.isArray(v.items) ? v.items : [])
+            .filter((it) => it && it.id && !esItemEliminado(it, v))
+            .map((it) => ({ ...it }));
+
           const prev = mapaVentas.get(v.id);
           if (!prev) {
             mapaVentas.set(v.id, {
               ...v,
-              items: Array.isArray(v.items) ? v.items.map((it) => ({ ...it })) : []
+              items: itemsValidos
             });
           } else {
             const mapaItems = new Map();
             (Array.isArray(prev.items) ? prev.items : []).forEach((it) => {
-              if (it && it.id) mapaItems.set(it.id, { ...it });
+              if (it && it.id && !esItemEliminado(it, v)) mapaItems.set(it.id, { ...it });
             });
-            (Array.isArray(v.items) ? v.items : []).forEach((it) => {
-              if (!it || !it.id) return;
+            itemsValidos.forEach((it) => {
               const existente = mapaItems.get(it.id);
               if (!existente) {
                 mapaItems.set(it.id, { ...it });
@@ -2256,7 +2321,9 @@
       };
       agregarLista(ventasBase);
       agregarLista(ventasEntrantes);
-      return Array.from(mapaVentas.values()).sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
+      return Array.from(mapaVentas.values())
+        .filter((v) => Array.isArray(v.items) && v.items.length > 0 && !esVentaEliminada(v))
+        .sort((a, b) => String(b.fecha || '').localeCompare(String(a.fecha || '')));
     }
 
     function fusionarBitacoraSegura(bitBase, bitEntrante) {
@@ -2283,13 +2350,32 @@
       const tsNube = Number(nube.updatedAt) || 0;
       const tsLocal = Number(local.updatedAt) || 0;
 
+      const elimNube = limpiarEliminacionesAntiguas(nube.eliminaciones);
+      const elimLocal = limpiarEliminacionesAntiguas(local.eliminaciones);
+      const elimCombinadas = {
+        ventas: { ...elimNube.ventas },
+        items: { ...elimNube.items }
+      };
+      Object.keys(elimLocal.ventas).forEach((k) => {
+        elimCombinadas.ventas[k] = Math.max(Number(elimCombinadas.ventas[k]) || 0, Number(elimLocal.ventas[k]) || 0);
+      });
+      Object.keys(elimLocal.items).forEach((k) => {
+        elimCombinadas.items[k] = Math.max(Number(elimCombinadas.items[k]) || 0, Number(elimLocal.items[k]) || 0);
+      });
+
       const clientesMap = new Map();
-      nube.clientes.forEach((c) => clientesMap.set(c.id, { ...c }));
+      nube.clientes.forEach((c) => clientesMap.set(c.id, {
+        ...c,
+        ventas: fusionarVentasClienteSeguro(c.ventas, [], elimCombinadas)
+      }));
 
       local.clientes.forEach((cliLoc) => {
         const cliNube = clientesMap.get(cliLoc.id);
         if (!cliNube) {
-          clientesMap.set(cliLoc.id, { ...cliLoc });
+          clientesMap.set(cliLoc.id, {
+            ...cliLoc,
+            ventas: fusionarVentasClienteSeguro([], cliLoc.ventas, elimCombinadas)
+          });
         } else {
           const esLocalMasReciente = tsLocal >= tsNube;
           const base = esLocalMasReciente ? cliLoc : cliNube;
@@ -2300,7 +2386,7 @@
             linkUbicacion: base.linkUbicacion || otro.linkUbicacion || '',
             lat: Number.isFinite(base.lat) ? base.lat : (Number.isFinite(otro.lat) ? otro.lat : null),
             lng: Number.isFinite(base.lng) ? base.lng : (Number.isFinite(otro.lng) ? otro.lng : null),
-            ventas: fusionarVentasClienteSeguro(cliNube.ventas, cliLoc.ventas),
+            ventas: fusionarVentasClienteSeguro(cliNube.ventas, cliLoc.ventas, elimCombinadas),
             bitacora: fusionarBitacoraSegura(cliNube.bitacora, cliLoc.bitacora)
           });
         }
@@ -2338,6 +2424,7 @@
         rutas: Array.from(rutasMap.values()),
         ubicacionesUsuarios: ubCombinadas,
         inventarioSemanal: invCombinado,
+        eliminaciones: elimCombinadas,
         updatedAt: Math.max(tsNube, tsLocal, Date.now())
       });
     }
@@ -2420,6 +2507,7 @@
             rutas: combinado.rutas || [],
             ubicacionesUsuarios: combinado.ubicacionesUsuarios || {},
             inventarioSemanal: combinado.inventarioSemanal || { fechaInicio: '', nota: '', cantidades: {}, actualizadoPor: '', actualizadoEn: '' },
+            eliminaciones: combinado.eliminaciones || { ventas: {}, items: {} },
             updatedAt: combinado.updatedAt
           }, { merge: true });
         });
@@ -3590,6 +3678,7 @@
 
     async function eliminarItemHistorial(ventaId, itemId) {
       let eliminado = false;
+      const ahoraTs = Date.now();
 
       estadoApp.clientes.forEach((c) => {
         (c.ventas || []).forEach((v) => {
@@ -3598,15 +3687,23 @@
             const lenAntes = v.items.length;
             v.items = v.items.filter((it) => it.id !== itemId);
             if (v.items.length < lenAntes) {
+              registrarEliminacionHistorial('items', itemId, ahoraTs);
               registrarBitacoraCliente(c, `Quitó "${borradoObj?.nombre || 'ítem'}" del historial`);
               eliminado = true;
             }
           }
         });
-        c.ventas = (c.ventas || []).filter((v) => Array.isArray(v.items) && v.items.length > 0);
+        c.ventas = (c.ventas || []).filter((v) => {
+          const tieneItems = Array.isArray(v.items) && v.items.length > 0;
+          if (!tieneItems && v && v.id) {
+            registrarEliminacionHistorial('ventas', v.id, ahoraTs);
+          }
+          return tieneItems;
+        });
       });
 
       if (eliminado) {
+        estadoApp.updatedAt = Math.max(Number(estadoApp.updatedAt) || 0, ahoraTs);
         await persistirCambios('Ítem eliminado del historial.');
       }
     }
@@ -4081,7 +4178,13 @@
       );
       if (!confirmar) return;
 
+      const ahoraTs = Date.now();
+      registrarEliminacionHistorial('ventas', ventaId, ahoraTs);
+      (ventaObj.items || []).forEach((it) => {
+        if (it && it.id) registrarEliminacionHistorial('items', it.id, ahoraTs);
+      });
       cli.ventas = cli.ventas.filter((v) => v.id !== ventaId);
+      estadoApp.updatedAt = Math.max(Number(estadoApp.updatedAt) || 0, ahoraTs);
       registrarBitacoraCliente(cli, `Eliminó registro de venta (${ventaObj.fecha || 'sin fecha'}) desde Stock`);
       await persistirCambios('Registro de venta eliminado.');
     }
@@ -4110,6 +4213,7 @@
       );
       if (!confirmar) return;
 
+      const ahoraSemTs = Date.now();
       (estadoApp.clientes || []).forEach((c) => {
         if (!Array.isArray(c.ventas)) return;
         const antes = c.ventas.length;
@@ -4117,9 +4221,17 @@
           const dia = normalizarFechaAISO(v.fecha);
           if (!dia) return true;
           const vSemKey = obtenerClaveSemanaLunesYYYYMMDD(dia) || dia;
-          return vSemKey !== semKey;
+          const borrar = vSemKey === semKey;
+          if (borrar && v && v.id) {
+            registrarEliminacionHistorial('ventas', v.id, ahoraSemTs);
+            (v.items || []).forEach((it) => {
+              if (it && it.id) registrarEliminacionHistorial('items', it.id, ahoraSemTs);
+            });
+          }
+          return !borrar;
         });
         if (c.ventas.length < antes) {
+          estadoApp.updatedAt = Math.max(Number(estadoApp.updatedAt) || 0, ahoraSemTs);
           registrarBitacoraCliente(c, `Eliminó el registro semanal completo (${etiqueta}) desde Stock`);
         }
       });
