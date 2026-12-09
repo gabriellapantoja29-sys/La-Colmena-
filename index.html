@@ -1812,8 +1812,31 @@
           ventas: {},
           items: {}
         },
+        acumuladosHistoricos: {
+          vendido: 0,
+          cobrado: 0
+        },
         updatedAt: Date.now()
       };
+    }
+
+    function acumularBajaHistoricaItems(items) {
+      if (!Array.isArray(items) || items.length === 0) return;
+      if (!estadoApp.acumuladosHistoricos || typeof estadoApp.acumuladosHistoricos !== 'object') {
+        estadoApp.acumuladosHistoricos = { vendido: 0, cobrado: 0 };
+      }
+      let addVendido = 0;
+      let addCobrado = 0;
+      items.forEach((it) => {
+        if (!it) return;
+        const subtotal = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+        addVendido += subtotal;
+        if (it.estado === 'PAGADO') {
+          addCobrado += subtotal;
+        }
+      });
+      estadoApp.acumuladosHistoricos.vendido = (Number(estadoApp.acumuladosHistoricos.vendido) || 0) + addVendido;
+      estadoApp.acumuladosHistoricos.cobrado = (Number(estadoApp.acumuladosHistoricos.cobrado) || 0) + addCobrado;
     }
 
     let estadoApp = crearEstadoInicialLimpio();
@@ -2097,6 +2120,11 @@
         actualizadoEn: String(invRaw.actualizadoEn || '')
       };
 
+      const acumRaw = raw.acumuladosHistoricos && typeof raw.acumuladosHistoricos === 'object' ? raw.acumuladosHistoricos : {};
+      limpio.acumuladosHistoricos = {
+        vendido: Math.max(0, Number(acumRaw.vendido) || 0),
+        cobrado: Math.max(0, Number(acumRaw.cobrado) || 0)
+      };
       limpio.updatedAt = Number(raw.updatedAt) || Date.now();
       limpio.eliminaciones = limpiarEliminacionesAntiguas(raw.eliminaciones);
       return limpio;
@@ -2418,6 +2446,13 @@
         actualizadoEn: invBase?.actualizadoEn || invOtro?.actualizadoEn || ''
       };
 
+      const acumNube = nube.acumuladosHistoricos || { vendido: 0, cobrado: 0 };
+      const acumLocal = local.acumuladosHistoricos || { vendido: 0, cobrado: 0 };
+      const acumCombinado = {
+        vendido: Math.max(Number(acumNube.vendido) || 0, Number(acumLocal.vendido) || 0),
+        cobrado: Math.max(Number(acumNube.cobrado) || 0, Number(acumLocal.cobrado) || 0)
+      };
+
       return normalizarEstado({
         clientes: Array.from(clientesMap.values()),
         productos: Array.from(prodMap.values()),
@@ -2425,6 +2460,7 @@
         ubicacionesUsuarios: ubCombinadas,
         inventarioSemanal: invCombinado,
         eliminaciones: elimCombinadas,
+        acumuladosHistoricos: acumCombinado,
         updatedAt: Math.max(tsNube, tsLocal, Date.now())
       });
     }
@@ -2508,6 +2544,7 @@
             ubicacionesUsuarios: combinado.ubicacionesUsuarios || {},
             inventarioSemanal: combinado.inventarioSemanal || { fechaInicio: '', nota: '', cantidades: {}, actualizadoPor: '', actualizadoEn: '' },
             eliminaciones: combinado.eliminaciones || { ventas: {}, items: {} },
+            acumuladosHistoricos: combinado.acumuladosHistoricos || { vendido: 0, cobrado: 0 },
             updatedAt: combinado.updatedAt
           }, { merge: true });
         });
@@ -2937,6 +2974,9 @@
         itemsPendientes += res.itemsPendientes;
         if (res.deudaPendiente > 0.005) clientesConDeuda += 1;
       });
+
+      cobrado += Number(estadoApp.acumuladosHistoricos?.cobrado) || 0;
+      vendido += Number(estadoApp.acumuladosHistoricos?.vendido) || 0;
 
       const elDeuda = document.getElementById('kpiDeudaTotal');
       const elCliDeuda = document.getElementById('kpiClientesConDeuda');
@@ -3687,6 +3727,7 @@
             const lenAntes = v.items.length;
             v.items = v.items.filter((it) => it.id !== itemId);
             if (v.items.length < lenAntes) {
+              if (borradoObj) acumularBajaHistoricaItems([borradoObj]);
               registrarEliminacionHistorial('items', itemId, ahoraTs);
               registrarBitacoraCliente(c, `Quitó "${borradoObj?.nombre || 'ítem'}" del historial`);
               eliminado = true;
@@ -4179,6 +4220,7 @@
       if (!confirmar) return;
 
       const ahoraTs = Date.now();
+      acumularBajaHistoricaItems(ventaObj.items || []);
       registrarEliminacionHistorial('ventas', ventaId, ahoraTs);
       (ventaObj.items || []).forEach((it) => {
         if (it && it.id) registrarEliminacionHistorial('items', it.id, ahoraTs);
@@ -4222,8 +4264,9 @@
           if (!dia) return true;
           const vSemKey = obtenerClaveSemanaLunesYYYYMMDD(dia) || dia;
           const borrar = vSemKey === semKey;
-          if (borrar && v && v.id) {
-            registrarEliminacionHistorial('ventas', v.id, ahoraSemTs);
+          if (borrar && v) {
+            acumularBajaHistoricaItems(v.items || []);
+            if (v.id) registrarEliminacionHistorial('ventas', v.id, ahoraSemTs);
             (v.items || []).forEach((it) => {
               if (it && it.id) registrarEliminacionHistorial('items', it.id, ahoraSemTs);
             });
