@@ -5189,6 +5189,12 @@
 
       const latFija = Number(Number(lat).toFixed(6));
       const lngFija = Number(Number(lng).toFixed(6));
+
+      const confirmar = window.confirm(
+        `¿Deseas asignar esta ubicación (${latFija}, ${lngFija}) a "${cli.nombre}"?`
+      );
+      if (!confirmar) return;
+
       cli.lat = latFija;
       cli.lng = lngFija;
       cli.linkUbicacion = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latFija + ',' + lngFija)}`;
@@ -5199,10 +5205,8 @@
       const selDespues = document.getElementById('selectBodegaMarcarMapa');
       if (selDespues) selDespues.value = cli.id;
       actualizarTextoModoMarcarMapa();
+      if (mapaLeafletInstance) mapaLeafletInstance._evitarFitBoundsTrasMarcar = true;
       renderMapaYListaGPS();
-      if (mapaLeafletInstance) {
-        mapaLeafletInstance.setView([latFija, lngFija], Math.max(mapaLeafletInstance.getZoom() || 16, 16), { animate: true });
-      }
     }
 
     async function marcarCentroMiraEnMapa() {
@@ -5963,9 +5967,10 @@
 
         if (bodegaRutaSeleccionadaId) {
           trazarRutaEnLaApp(false);
-        } else if (bounds.length > 0) {
+        } else if (bounds.length > 0 && !mapa._evitarFitBoundsTrasMarcar) {
           mapa.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
         }
+        if (mapa) mapa._evitarFitBoundsTrasMarcar = false;
       }
 
       if (!listaGPS) return;
@@ -6787,10 +6792,6 @@
           renderVentasSemanaYMesEnStock();
         } else if (target.id === 'selectBodegaMarcarMapa') {
           actualizarTextoModoMarcarMapa();
-          const cliSel = estadoApp.clientes.find((c) => c.id === target.value);
-          if (cliSel) {
-            ubicarBodegaAutomaticamenteEnMapa(cliSel);
-          }
         } else if (target.classList.contains('sel-prod-vta') || target.classList.contains('inp-cant-vta')) {
           recalcularTotalesNuevaVenta();
         }
