@@ -269,30 +269,12 @@
     }
     .colmena-pin {
       width: 32px;
-      height: 40px;
+      height: 42px;
       position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transform: translate(-16px, -40px);
-    }
-    .colmena-pin-head {
-      width: 30px;
-      height: 30px;
-      border-radius: 50% 50% 50% 0;
-      transform: rotate(-45deg);
-      border: 2.5px solid #FFFDF9;
-      box-shadow: 0 3px 8px rgba(31, 17, 11, 0.45);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .colmena-pin-dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 9999px;
-      background: #FFFDF9;
-      transform: rotate(45deg);
+      display: block;
+      margin: 0;
+      padding: 0;
+      filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.42));
     }
 
     html.dark-mode body {
@@ -1434,6 +1416,22 @@
           </div>
         </div>
 
+        <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-tierra-900">
+              Ubicación de cada usuario en ruta
+            </h3>
+            <button
+              type="button"
+              data-action="centrar-mi-ubicacion"
+              class="px-3 py-1.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-[11px] font-extrabold cursor-pointer"
+            >
+              Actualizar mi ubicación
+            </button>
+          </div>
+          <div id="listaUbicacionesUsuariosMapa" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
+        </div>
+
         <div id="listaPuntosGPS" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </section>
 
@@ -2122,9 +2120,11 @@
           };
         });
 
-        let linkUbicacion = String(c.linkUbicacion || c.ubicacionLink || c.mapsUrl || '').trim();
-        let latNum = parseFloat(c.lat);
-        let lngNum = parseFloat(c.lng);
+        let linkUbicacion = String(c.linkUbicacion || c.ubicacionLink || c.mapsUrl || c.ubicacion || '').trim();
+        const rawLat = c.lat !== null && c.lat !== undefined && c.lat !== '' ? Number(String(c.lat).replace(',', '.')) : NaN;
+        const rawLng = c.lng !== null && c.lng !== undefined && c.lng !== '' ? Number(String(c.lng).replace(',', '.')) : NaN;
+        let latNum = Number.isFinite(rawLat) && Math.abs(rawLat) <= 90 ? rawLat : NaN;
+        let lngNum = Number.isFinite(rawLng) && Math.abs(rawLng) <= 180 ? rawLng : NaN;
 
         if ((!Number.isFinite(latNum) || !Number.isFinite(lngNum)) && linkUbicacion) {
           const coords = extraerCoordenadasDeLink(linkUbicacion);
@@ -2709,6 +2709,7 @@
 
       actualizarEtiquetaEstadoFirebase('', usuarioActual.tipo === 'nube');
       suscribirNubeSiAplica();
+      registrarUbicacionAutomaticaUsuarioAlEntrar();
       renderTodo();
       if (mostrarAviso && typeof mostrarToast === 'function') {
         mostrarToast('Sesión iniciada en ' + (sesion.tipo === 'nube' ? 'Modo Nube.' : 'Modo Local.'), 'exito');
@@ -3717,16 +3718,24 @@
       if (idEdit) {
         const idx = estadoApp.clientes.findIndex((c) => c.id === idEdit);
         if (idx !== -1) {
+          const prevCli = estadoApp.clientes[idx];
+          const prevLat = Number.isFinite(parseFloat(prevCli.lat)) ? parseFloat(prevCli.lat) : null;
+          const prevLng = Number.isFinite(parseFloat(prevCli.lng)) ? parseFloat(prevCli.lng) : null;
+          const conservaUbicacionPrev = !linkUbicacion && Number.isFinite(prevLat) && Number.isFinite(prevLng);
+          const latGuardar = Number.isFinite(latParsed) ? latParsed : (conservaUbicacionPrev ? prevLat : null);
+          const lngGuardar = Number.isFinite(lngParsed) ? lngParsed : (conservaUbicacionPrev ? prevLng : null);
+          const linkGuardar = linkFinal || (conservaUbicacionPrev ? (prevCli.linkUbicacion || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(prevLat + ',' + prevLng)}`) : '');
+
           estadoApp.clientes[idx] = {
-            ...estadoApp.clientes[idx],
+            ...prevCli,
             nombre,
             zona,
             encargado,
             telefono,
             direccion,
-            linkUbicacion: linkFinal,
-            lat: latParsed,
-            lng: lngParsed
+            linkUbicacion: linkGuardar,
+            lat: latGuardar,
+            lng: lngGuardar
           };
           registrarBitacoraCliente(
             estadoApp.clientes[idx],
@@ -5274,14 +5283,19 @@
       });
     }
 
+    function generarSvgPinClasico(colorPrincipal = '#2A81CB', colorBorde = '#1B5A96') {
+      return `<div class="colmena-pin"><svg width="32" height="42" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg" style="display:block;"><path d="M16 1C7.716 1 1 7.716 1 16C1 26.5 16 41 16 41C16 41 31 26.5 31 16C31 7.716 24.284 1 16 1Z" fill="${colorPrincipal}" stroke="${colorBorde}" stroke-width="1.5"/><circle cx="16" cy="15.5" r="5.5" fill="#FFFFFF"/></svg></div>`;
+    }
+
     function crearIconoPinUsuario(esActual) {
-      const colorFondo = esActual ? '#3B2316' : '#824E38';
+      const colorFondo = esActual ? '#1E88E5' : '#2A81CB';
+      const colorBorde = esActual ? '#0D47A1' : '#1B5A96';
       return L.divIcon({
         className: 'colmena-pin-wrapper',
-        iconSize: [32, 40],
-        iconAnchor: [16, 40],
-        popupAnchor: [0, -38],
-        html: `<div class="colmena-pin"><div class="colmena-pin-head" style="background:${colorFondo};"><div class="colmena-pin-dot"></div></div></div>`
+        iconSize: [32, 42],
+        iconAnchor: [16, 42],
+        popupAnchor: [0, -40],
+        html: generarSvgPinClasico(colorFondo, colorBorde)
       });
     }
 
@@ -5352,9 +5366,19 @@
       }
 
       if (entries.length === 0) {
+        const actorActual = usuarioActual?.email || 'Modo Local';
         lista.innerHTML = `
-          <div class="sm:col-span-2 rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-tierra-600">
-            Aún no hay ubicaciones exactas de usuarios registradas. Toca <strong>"Marcar mi ubicación exacta"</strong> para fijar la tuya en el mapa.
+          <div class="sm:col-span-2 rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-tierra-700 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="font-extrabold text-tierra-900">${escaparHTML(actorActual)}</span> · Sin coordenadas GPS capturadas aún.
+            </div>
+            <button
+              type="button"
+              data-action="marcar-ubicacion-usuario-rutas"
+              class="px-3 py-1.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-[11px] font-extrabold cursor-pointer"
+            >
+              Capturar mi ubicación ahora
+            </button>
           </div>
         `;
         return;
@@ -5401,13 +5425,12 @@
     }
 
     function crearIconoPinBodega() {
-      const colorFondo = '#633A29';
       return L.divIcon({
         className: 'colmena-pin-wrapper',
-        iconSize: [32, 40],
-        iconAnchor: [16, 40],
-        popupAnchor: [0, -38],
-        html: `<div class="colmena-pin"><div class="colmena-pin-head" style="background:${colorFondo};"><div class="colmena-pin-dot"></div></div></div>`
+        iconSize: [32, 42],
+        iconAnchor: [16, 42],
+        popupAnchor: [0, -40],
+        html: generarSvgPinClasico('#2A81CB', '#1B5A96')
       });
     }
 
@@ -5976,25 +5999,111 @@
       const ubMap = estadoApp.ubicacionesUsuarios || {};
       const actualKey = (usuarioActual?.email || 'Modo Local').toLowerCase();
 
-      Object.entries(ubMap).forEach(([clave, info]) => {
-        if (!info) return;
-        const latU = parseFloat(info.lat);
-        const lngU = parseFloat(info.lng);
-        if (!Number.isFinite(latU) || !Number.isFinite(lngU)) return;
-        const esActual = clave.toLowerCase() === actualKey;
+      const entriesUsuarios = Object.entries(ubMap)
+        .filter(([, info]) => info && Number.isFinite(parseFloat(info.lat)) && Number.isFinite(parseFloat(info.lng)))
+        .map(([clave, info]) => ({
+          clave,
+          usuario: info.usuario || clave,
+          latU: Number(parseFloat(info.lat).toFixed(6)),
+          lngU: Number(parseFloat(info.lng).toFixed(6)),
+          accuracy: Number.isFinite(Number(info.accuracy)) ? Math.round(Number(info.accuracy)) : null,
+          actualizadoEn: info.actualizadoEn || ''
+        }));
 
-        L.marker([latU, lngU], {
+      entriesUsuarios.forEach((u) => {
+        const esActual = u.clave.toLowerCase() === actualKey;
+        L.marker([u.latU, u.lngU], {
           icon: crearIconoPinUsuario(esActual)
         })
           .addTo(capaUsuariosLeaflet)
           .bindPopup(`
             <div style="font-size:12px;line-height:1.35;">
-              <strong>${escaparHTML(info.usuario || clave)}${esActual ? ' (Tú)' : ''}</strong><br/>
-              <span style="color:#633A29;">Ubicación exacta: ${latU.toFixed(6)}, ${lngU.toFixed(6)}</span><br/>
-              <span style="font-size:10px;color:#824E38;">${escaparHTML(info.actualizadoEn || '')}</span>
+              <strong>${escaparHTML(u.usuario)}${esActual ? ' (Tú)' : ''}</strong><br/>
+              <span style="color:#633A29;">Ubicación exacta: ${u.latU.toFixed(6)}, ${u.lngU.toFixed(6)}</span><br/>
+              <span style="font-size:10px;color:#824E38;">${escaparHTML(u.actualizadoEn)}</span>
             </div>
           `);
       });
+
+      const listaMapaUsuarios = document.getElementById('listaUbicacionesUsuariosMapa');
+      if (listaMapaUsuarios) {
+        if (entriesUsuarios.length === 0) {
+          const actorActual = usuarioActual?.email || 'Modo Local';
+          listaMapaUsuarios.innerHTML = `
+            <div class="sm:col-span-2 rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-tierra-700">
+              <span class="font-extrabold text-tierra-900">${escaparHTML(actorActual)}</span> · Toca <strong>"Actualizar mi ubicación"</strong> o <strong>"Ubicarme"</strong> para mostrar tu ubicación exacta aquí y en el mapa.
+            </div>
+          `;
+        } else {
+          listaMapaUsuarios.innerHTML = entriesUsuarios.map((u) => {
+            const esActual = u.clave.toLowerCase() === actualKey;
+            const linkMaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.latU + ',' + u.lngU)}`;
+            return `
+              <div class="rounded-2xl bg-white border border-tierra-200 p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="font-extrabold text-tierra-900 truncate flex items-center gap-1.5">
+                    <span>${escaparHTML(u.usuario)}</span>
+                    ${esActual ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-salvia-100 text-salvia-700">Tú</span>' : ''}
+                  </div>
+                  <div class="text-[11px] text-tierra-700 font-semibold">
+                    ${u.latU}, ${u.lngU}${u.accuracy !== null ? ` · ±${u.accuracy}m` : ''}
+                  </div>
+                  ${u.actualizadoEn ? `<div class="text-[10px] text-tierra-600">${escaparHTML(u.actualizadoEn)}</div>` : ''}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    data-action="ver-usuario-en-mapa"
+                    data-lat="${u.latU}"
+                    data-lng="${u.lngU}"
+                    class="px-2.5 py-1.5 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-[11px] font-extrabold cursor-pointer"
+                  >
+                    Centrar
+                  </button>
+                  <a
+                    href="${escaparHTML(linkMaps)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="px-2.5 py-1.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-[11px] font-bold"
+                  >
+                    Maps
+                  </a>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+    }
+
+    function registrarUbicacionAutomaticaUsuarioAlEntrar() {
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const latFija = Number(Number(pos.coords.latitude).toFixed(6));
+          const lngFija = Number(Number(pos.coords.longitude).toFixed(6));
+          const precisionM = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null;
+          const actor = usuarioActual?.email || 'Modo Local';
+          const claveUsuario = actor.toLowerCase();
+
+          ubicacionUsuarioActual = { lat: latFija, lng: lngFija, accuracy: precisionM };
+          if (!estadoApp.ubicacionesUsuarios || typeof estadoApp.ubicacionesUsuarios !== 'object') {
+            estadoApp.ubicacionesUsuarios = {};
+          }
+          estadoApp.ubicacionesUsuarios[claveUsuario] = {
+            usuario: actor,
+            lat: latFija,
+            lng: lngFija,
+            accuracy: precisionM,
+            actualizadoEn: obtenerFechaHoraActual()
+          };
+          guardarEstadoLocal();
+          renderUbicacionesUsuariosEnRutas();
+          renderUbicacionesUsuariosEnMapa();
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 15000, timeout: 10000 }
+      );
     }
 
     function renderMapaYListaGPS() {
@@ -6096,6 +6205,7 @@
       }
 
       const map = asegurarMapaLeaflet();
+      renderUbicacionesUsuariosEnMapa();
       if (!map || !capaMarcadoresLeaflet || typeof L === 'undefined') return;
 
       capaMarcadoresLeaflet.clearLayers();
