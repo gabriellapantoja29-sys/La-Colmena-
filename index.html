@@ -1931,6 +1931,7 @@
           actualizadoEn: ''
         },
         eliminaciones: {
+          clientes: {},
           ventas: {},
           items: {}
         },
@@ -2057,10 +2058,10 @@
 
     function limpiarEliminacionesAntiguas(eliminaciones) {
       const limite = Date.now() - (14 * 24 * 60 * 60 * 1000);
-      const out = { ventas: {}, items: {} };
+      const out = { clientes: {}, ventas: {}, items: {} };
       if (!eliminaciones || typeof eliminaciones !== 'object') return out;
 
-      ['ventas', 'items'].forEach((tipo) => {
+      ['clientes', 'ventas', 'items'].forEach((tipo) => {
         const origen = eliminaciones[tipo];
         if (!origen || typeof origen !== 'object') return;
         Object.keys(origen).forEach((id) => {
@@ -2074,9 +2075,9 @@
     }
 
     function registrarEliminacionHistorial(tipo, id, ts = Date.now()) {
-      if (!id || (tipo !== 'ventas' && tipo !== 'items')) return;
+      if (!id || (tipo !== 'clientes' && tipo !== 'ventas' && tipo !== 'items')) return;
       if (!estadoApp.eliminaciones || typeof estadoApp.eliminaciones !== 'object') {
-        estadoApp.eliminaciones = { ventas: {}, items: {} };
+        estadoApp.eliminaciones = { clientes: {}, ventas: {}, items: {} };
       }
       if (!estadoApp.eliminaciones[tipo] || typeof estadoApp.eliminaciones[tipo] !== 'object') {
         estadoApp.eliminaciones[tipo] = {};
@@ -2220,6 +2221,9 @@
 
       limpio.updatedAt = Number(raw.updatedAt) || Date.now();
       limpio.eliminaciones = limpiarEliminacionesAntiguas(raw.eliminaciones);
+      if (limpio.eliminaciones && limpio.eliminaciones.clientes) {
+        limpio.clientes = limpio.clientes.filter((c) => !limpio.eliminaciones.clientes[c.id]);
+      }
       return limpio;
     }
 
@@ -2474,9 +2478,13 @@
       const elimNube = limpiarEliminacionesAntiguas(nube.eliminaciones);
       const elimLocal = limpiarEliminacionesAntiguas(local.eliminaciones);
       const elimCombinadas = {
+        clientes: { ...elimNube.clientes },
         ventas: { ...elimNube.ventas },
         items: { ...elimNube.items }
       };
+      Object.keys(elimLocal.clientes).forEach((k) => {
+        elimCombinadas.clientes[k] = Math.max(Number(elimCombinadas.clientes[k]) || 0, Number(elimLocal.clientes[k]) || 0);
+      });
       Object.keys(elimLocal.ventas).forEach((k) => {
         elimCombinadas.ventas[k] = Math.max(Number(elimCombinadas.ventas[k]) || 0, Number(elimLocal.ventas[k]) || 0);
       });
@@ -2484,13 +2492,25 @@
         elimCombinadas.items[k] = Math.max(Number(elimCombinadas.items[k]) || 0, Number(elimLocal.items[k]) || 0);
       });
 
+      const esClienteEliminado = (cliObj) => {
+        if (!cliObj || !cliObj.id) return false;
+        const tsDel = Number(elimCombinadas.clientes[cliObj.id]) || 0;
+        if (!tsDel) return false;
+        const tsCli = Number(cliObj.updatedAt || cliObj.createdAt) || 0;
+        return tsDel >= tsCli;
+      };
+
       const clientesMap = new Map();
-      nube.clientes.forEach((c) => clientesMap.set(c.id, {
-        ...c,
-        ventas: fusionarVentasClienteSeguro(c.ventas, [], elimCombinadas)
-      }));
+      nube.clientes.forEach((c) => {
+        if (esClienteEliminado(c)) return;
+        clientesMap.set(c.id, {
+          ...c,
+          ventas: fusionarVentasClienteSeguro(c.ventas, [], elimCombinadas)
+        });
+      });
 
       local.clientes.forEach((cliLoc) => {
+        if (esClienteEliminado(cliLoc)) return;
         const cliNube = clientesMap.get(cliLoc.id);
         if (!cliNube) {
           clientesMap.set(cliLoc.id, {
@@ -2628,7 +2648,7 @@
             rutas: combinado.rutas || [],
             ubicacionesUsuarios: combinado.ubicacionesUsuarios || {},
             inventarioSemanal: combinado.inventarioSemanal || { fechaInicio: '', nota: '', cantidades: {}, actualizadoPor: '', actualizadoEn: '' },
-            eliminaciones: combinado.eliminaciones || { ventas: {}, items: {} },
+            eliminaciones: combinado.eliminaciones || { clientes: {}, ventas: {}, items: {} },
             updatedAt: combinado.updatedAt
           }, { merge: true });
         });
@@ -3785,16 +3805,41 @@
       }
     }
 
+    let confirmacionEliminarClientePendiente = { id: null, ts: 0 };
+
     async function eliminarCliente(clienteId) {
       if (!clienteId) return;
       const cli = estadoApp.clientes.find((c) => c.id === clienteId);
       if (!cli) return;
 
-      const confirmar = window.confirm(`¿Eliminar la bodega "${cli.nombre}" y todo su historial?`);
-      if (!confirmar) return;
+      const ahora = Date.now();
+      const yaPidioConfirmar =
+        confirmacionEliminarClientePendiente.id === clienteId &&
+        (ahora - confirmacionEliminarClientePendiente.ts) < 6000;
+
+      if (!yaPidioConfirmar) {
+        confirmacionEliminarClientePendiente = { id: clienteId, ts: ahora };
+        mostrarToast(`Toca "Eliminar" otra vez para confirmar borrar "${cli.nombre}".`, 'info');
+        return;
+      }
+
+      confirmacionEliminarClientePendiente = { id: null, ts: 0 };
+      registrarEliminacionHistorial('clientes', clienteId, ahora);
+      (cli.ventas || []).forEach((v) => {
+        if (v && v.id) {
+          registrarEliminacionHistorial('ventas', v.id, ahora);
+          (v.items || []).forEach((it) => {
+            if (it && it.id) registrarEliminacionHistorial('items', it.id, ahora);
+          });
+        }
+      });
 
       estadoApp.clientes = estadoApp.clientes.filter((c) => c.id !== clienteId);
       if (clienteExpandidoId === clienteId) clienteExpandidoId = null;
+      if (bodegaRutaSeleccionadaId === clienteId) {
+        limpiarRutaActivaEnMapa();
+      }
+      estadoApp.updatedAt = Math.max(Number(estadoApp.updatedAt) || 0, ahora);
       await persistirCambios(`Bodega "${cli.nombre}" eliminada.`);
     }
 
