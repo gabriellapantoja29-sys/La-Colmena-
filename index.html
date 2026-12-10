@@ -274,7 +274,9 @@
     }
     .leaflet-container .leaflet-tile-pane img.leaflet-tile {
       image-rendering: auto;
-      filter: none !important;
+    }
+    .leaflet-container .leaflet-tile-pane img.leaflet-tile.colmena-tile-dark {
+      filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(105%);
     }
     .leaflet-container {
       background: #EAE5DC;
@@ -5839,20 +5841,21 @@
           maxZoom: 20
         }).setView([10.1869, -67.4569], 13);
 
-        const capaNitidaCalles = crearCapaCacheable('osm_nitido', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        const capaNitidaCalles = crearCapaCacheable('osm_nitido', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '&copy; OpenStreetMap'
         });
 
-        const capaCallesClaras = crearCapaCacheable('carto_light', 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; CartoDB'
+        const capaCallesClaras = crearCapaCacheable('esri_street', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri'
         });
 
-        const capaCallesOscuras = crearCapaCacheable('carto_dark', 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; CartoDB'
+        const capaCallesOscuras = crearCapaCacheable('osm_hot', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap',
+          className: 'colmena-tile-dark'
         });
 
-        const capaSoloCalles = crearCapaCacheable('solo_calles', 'https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; CartoDB'
+        const capaSoloCalles = crearCapaCacheable('esri_topo', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri Topo'
         });
 
         const capaSatelite = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
@@ -5866,19 +5869,16 @@
         const grupoSateliteConCalles = L.layerGroup([capaSatelite, capaNombresSatelite]);
 
         const OfflineRecorridoLayer = L.GridLayer.extend({
-          createTile: function (coords) {
+          createTile: function (coords, done) {
             const tile = document.createElement('canvas');
             const size = this.getTileSize();
             tile.width = size.x;
             tile.height = size.y;
             const ctx = tile.getContext('2d');
-            if (!ctx) return tile;
-
-            ctx.fillStyle = '#1E1612';
-            ctx.fillRect(0, 0, size.x, size.y);
-            ctx.strokeStyle = 'rgba(215, 191, 176, 0.14)';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(0.5, 0.5, size.x - 1, size.y - 1);
+            if (!ctx) {
+              if (done) done(null, tile);
+              return tile;
+            }
 
             const zoom = coords.z;
             const nwPoint = coords.multiplyBy(size.x);
@@ -5891,42 +5891,137 @@
             const lngMin = Math.min(nwLatLng.lng, seLatLng.lng);
             const lngMax = Math.max(nwLatLng.lng, seLatLng.lng);
 
-            const puntos = Array.isArray(estadoApp.historialRecorrido) ? estadoApp.historialRecorrido : [];
-            const ptsEnTile = puntos
-              .filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.lat <= latMax && p.lat >= latMin && p.lng >= lngMin && p.lng <= lngMax)
-              .map((p) => {
-                const ptMapa = mapaLeafletInstance.project([p.lat, p.lng], zoom);
-                return {
-                  x: ptMapa.x - nwPoint.x,
-                  y: ptMapa.y - nwPoint.y,
-                  usuario: p.usuario || ''
+            const pintarCapaVectorial = (tieneMapaCacheado) => {
+              if (!tieneMapaCacheado) {
+                ctx.fillStyle = '#1E1612';
+                ctx.fillRect(0, 0, size.x, size.y);
+                ctx.strokeStyle = 'rgba(215, 191, 176, 0.16)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(0.5, 0.5, size.x - 1, size.y - 1);
+                ctx.beginPath();
+                ctx.moveTo(size.x / 2, 0);
+                ctx.lineTo(size.x / 2, size.y);
+                ctx.moveTo(0, size.y / 2);
+                ctx.lineTo(size.x, size.y / 2);
+                ctx.stroke();
+              }
+
+              const bodegas = (Array.isArray(estadoApp.clientes) ? estadoApp.clientes : [])
+                .filter((c) => c && Number.isFinite(parseFloat(c.lat)) && Number.isFinite(parseFloat(c.lng)))
+                .map((c) => ({
+                  nombre: c.nombre || '',
+                  lat: parseFloat(c.lat),
+                  lng: parseFloat(c.lng),
+                  deuda: calcularResumenCliente(c).deudaPendiente
+                }))
+                .filter((b) => b.lat <= latMax && b.lat >= latMin && b.lng >= lngMin && b.lng <= lngMax);
+
+              if (bodegas.length > 1) {
+                ctx.save();
+                ctx.strokeStyle = tieneMapaCacheado ? 'rgba(40, 125, 90, 0.75)' : 'rgba(53, 155, 112, 0.65)';
+                ctx.lineWidth = 2.5;
+                ctx.setLineDash([6, 5]);
+                ctx.beginPath();
+                bodegas.forEach((b, idx) => {
+                  const pt = mapaLeafletInstance.project([b.lat, b.lng], zoom);
+                  const x = pt.x - nwPoint.x;
+                  const y = pt.y - nwPoint.y;
+                  if (idx === 0) ctx.moveTo(x, y);
+                  else ctx.lineTo(x, y);
+                });
+                ctx.stroke();
+                ctx.restore();
+              }
+
+              const puntos = Array.isArray(estadoApp.historialRecorrido) ? estadoApp.historialRecorrido : [];
+              const ptsEnTile = puntos
+                .filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.lat <= latMax && p.lat >= latMin && p.lng >= lngMin && p.lng <= lngMax)
+                .map((p) => {
+                  const ptMapa = mapaLeafletInstance.project([p.lat, p.lng], zoom);
+                  return {
+                    x: ptMapa.x - nwPoint.x,
+                    y: ptMapa.y - nwPoint.y
+                  };
+                });
+
+              if (ptsEnTile.length > 1) {
+                ctx.strokeStyle = '#359B70';
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ptsEnTile.forEach((pt, idx) => {
+                  if (idx === 0) ctx.moveTo(pt.x, pt.y);
+                  else ctx.lineTo(pt.x, pt.y);
+                });
+                ctx.stroke();
+              }
+
+              ptsEnTile.forEach((pt) => {
+                ctx.fillStyle = '#F6BC6E';
+                ctx.beginPath();
+                ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#FFFDF9';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+              });
+
+              bodegas.forEach((b) => {
+                const ptMapa = mapaLeafletInstance.project([b.lat, b.lng], zoom);
+                const x = ptMapa.x - nwPoint.x;
+                const y = ptMapa.y - nwPoint.y;
+                ctx.fillStyle = b.deuda > 0.005 ? '#BE4D31' : '#287D5A';
+                ctx.beginPath();
+                ctx.arc(x, y, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#FFFDF9';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+              });
+
+              if (!tieneMapaCacheado) {
+                ctx.fillStyle = 'rgba(255, 253, 249, 0.72)';
+                ctx.font = 'bold 10px system-ui, sans-serif';
+                ctx.fillText(`OFFLINE · z${zoom} (${bodegas.length} bod · ${ptsEnTile.length} pts)`, 8, 14);
+              }
+            };
+
+            const clavesCache = [
+              `osm_nitido_${zoom}_${coords.x}_${coords.y}`,
+              `esri_street_${zoom}_${coords.x}_${coords.y}`,
+              `esri_sat_${zoom}_${coords.x}_${coords.y}`,
+              `esri_topo_${zoom}_${coords.x}_${coords.y}`
+            ];
+
+            (async () => {
+              let blobEncontrado = null;
+              for (let i = 0; i < clavesCache.length; i++) {
+                const b = await leerTileCacheado(clavesCache[i]);
+                if (b instanceof Blob && b.size > 0) {
+                  blobEncontrado = b;
+                  break;
+                }
+              }
+
+              if (blobEncontrado) {
+                const img = new Image();
+                const objUrl = URL.createObjectURL(blobEncontrado);
+                img.onload = () => {
+                  ctx.drawImage(img, 0, 0, size.x, size.y);
+                  try { URL.revokeObjectURL(objUrl); } catch (e) {}
+                  pintarCapaVectorial(true);
+                  if (done) done(null, tile);
                 };
-              });
-
-            if (ptsEnTile.length > 1) {
-              ctx.strokeStyle = '#359B70';
-              ctx.lineWidth = 3;
-              ctx.beginPath();
-              ptsEnTile.forEach((pt, idx) => {
-                if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                else ctx.lineTo(pt.x, pt.y);
-              });
-              ctx.stroke();
-            }
-
-            ptsEnTile.forEach((pt) => {
-              ctx.fillStyle = '#F6BC6E';
-              ctx.beginPath();
-              ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
-              ctx.fill();
-              ctx.strokeStyle = '#FFFDF9';
-              ctx.lineWidth = 1.5;
-              ctx.stroke();
-            });
-
-            ctx.fillStyle = 'rgba(255, 253, 249, 0.55)';
-            ctx.font = '10px system-ui, sans-serif';
-            ctx.fillText(`OFFLINE · z${zoom} (${ptsEnTile.length} pts)`, 8, 14);
+                img.onerror = () => {
+                  try { URL.revokeObjectURL(objUrl); } catch (e) {}
+                  pintarCapaVectorial(false);
+                  if (done) done(null, tile);
+                };
+                img.src = objUrl;
+              } else {
+                pintarCapaVectorial(false);
+                if (done) done(null, tile);
+              }
+            })();
 
             return tile;
           }
