@@ -1321,6 +1321,13 @@
               </button>
               <button
                 type="button"
+                data-action="marcar-ubicacion-usuario-rutas"
+                class="py-2.5 px-3.5 rounded-2xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold transition cursor-pointer"
+              >
+                Mi ubicación exacta
+              </button>
+              <button
+                type="button"
                 data-action="centrar-mi-ubicacion"
                 class="py-2.5 px-3.5 rounded-2xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold transition cursor-pointer"
               >
@@ -1518,23 +1525,6 @@
               Registra y administra las rutas disponibles para asignarlas al crear o editar cada bodega, con ubicación exacta de usuarios y sincronización bidireccional con clientes.
             </p>
           </div>
-          <button
-            type="button"
-            data-action="marcar-ubicacion-usuario-rutas"
-            class="px-3.5 py-2 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer shrink-0"
-          >
-            Marcar mi ubicación exacta
-          </button>
-        </div>
-
-        <div id="panelUbicacionesUsuariosRutas" class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="text-xs sm:text-sm font-extrabold text-tierra-900">
-              Ubicación exacta de cada usuario
-            </h3>
-            <span id="contadorUbicacionesUsuariosRutas" class="text-[11px] font-bold text-tierra-600">0 usuarios</span>
-          </div>
-          <div id="listaUbicacionesUsuariosRutas" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
         </div>
 
         <form id="formRuta" data-action="guardar-ruta" class="bg-crema-50 rounded-3xl p-4 sm:p-5 border border-tierra-200 shadow-2xs space-y-3.5">
