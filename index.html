@@ -1511,13 +1511,32 @@
            VISTA: RUTAS (REGISTRO Y GESTIÓN DE RUTAS DE REPARTO)
            =================================================================== -->
       <section id="vista-rutas" class="vista-seccion hidden space-y-4">
-        <div>
-          <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
-            Rutas de Reparto
-          </h2>
-          <p class="text-xs text-tierra-600">
-            Registra y administra las rutas disponibles para asignarlas al crear o editar cada bodega.
-          </p>
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-tierra-900">
+              Rutas de Reparto
+            </h2>
+            <p class="text-xs text-tierra-600">
+              Registra y administra las rutas disponibles para asignarlas al crear o editar cada bodega, con ubicación exacta de usuarios y sincronización bidireccional con clientes.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-action="marcar-ubicacion-usuario-rutas"
+            class="px-3.5 py-2 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer shrink-0"
+          >
+            Marcar mi ubicación exacta
+          </button>
+        </div>
+
+        <div id="panelUbicacionesUsuariosRutas" class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs sm:text-sm font-extrabold text-tierra-900">
+              Ubicación exacta de cada usuario
+            </h3>
+            <span id="contadorUbicacionesUsuariosRutas" class="text-[11px] font-bold text-tierra-600">0 usuarios</span>
+          </div>
+          <div id="listaUbicacionesUsuariosRutas" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
         </div>
 
         <form id="formRuta" data-action="guardar-ruta" class="bg-crema-50 rounded-3xl p-4 sm:p-5 border border-tierra-200 shadow-2xs space-y-3.5">
@@ -1718,7 +1737,7 @@
             <div class="rounded-2xl bg-salvia-100/70 border border-salvia-500/30 p-3">
               <div class="text-[10px] font-bold uppercase tracking-wide text-salvia-700">Vendido en el Mes</div>
               <div id="kpiStockVendMesMonto" class="text-base sm:text-lg font-extrabold text-salvia-700 mt-0.5">$0.00</div>
-              <div id="kpiStockVendMesUnid" class="text-[11px] text-salvia-700 font-semibold mt-0.5">0 unidades vendidas</div>
+              <div id="kpiStockVendMesUnid" class="text-[11px] text-tierra-700 font-semibold mt-0.5">0 unidades vendidas</div>
             </div>
           </div>
 
@@ -2184,6 +2203,7 @@
             usuario: String(info.usuario || clave || 'Usuario'),
             lat: latU,
             lng: lngU,
+            accuracy: Number.isFinite(Number(info.accuracy)) ? Math.round(Number(info.accuracy)) : null,
             actualizadoEn: String(info.actualizadoEn || obtenerFechaHoraActual())
           };
         }
@@ -5032,57 +5052,61 @@
 
                 return `
                   <div class="rounded-2xl bg-white border border-tierra-200 p-3.5 space-y-2.5">
-                    <div class="flex items-center justify-between gap-2 border-b border-crema-200 pb-2">
-                      <div class="min-w-0">
-                        <div class="font-extrabold text-sm text-tierra-900 truncate">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-crema-200">
+                      <div>
+                        <button
+                          type="button"
+                          data-action="ver-cliente-desde-fecha"
+                          data-cliente-id="${escaparHTML(cliGrupo.clienteId)}"
+                          class="text-sm font-extrabold text-tierra-900 hover:text-terracota-600 underline text-left cursor-pointer"
+                        >
                           ${escaparHTML(cliGrupo.clienteNombre)}
-                        </div>
-                        <div class="text-[11px] text-tierra-600">
-                          Zona: ${escaparHTML(cliGrupo.clienteZona)}
-                        </div>
-                      </div>
-                      <div class="text-right shrink-0">
-                        <span class="px-2.5 py-1 rounded-full text-xs font-extrabold bg-crema-100 text-tierra-900 border border-tierra-200">
-                          ${formatearMoneda(subtotalClienteDia)}
+                        </button>
+                        <span class="ml-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-crema-200 text-tierra-800">
+                          ${escaparHTML(cliGrupo.clienteZona)}
                         </span>
+                      </div>
+                      <div class="text-xs sm:text-sm font-extrabold text-tierra-900">
+                        Compró: ${formatearMoneda(subtotalClienteDia)}
                       </div>
                     </div>
 
-                    <div class="space-y-1.5">
-                      ${cliGrupo.entregas.map((ent) => {
-                        const horaStr = ent.fechaCompleta.includes(' ') ? ent.fechaCompleta.split(' ')[1] : '';
-                        return `
-                          <div class="space-y-1">
-                            ${horaStr || ent.nota ? `
-                              <div class="text-[11px] text-tierra-600 flex flex-wrap items-center gap-2">
-                                ${horaStr ? `<span class="font-semibold">Hora: ${escaparHTML(horaStr)}</span>` : ''}
-                                ${ent.nota ? `<span class="italic text-tierra-700">· Nota: ${escaparHTML(ent.nota)}</span>` : ''}
-                              </div>
-                            ` : ''}
-                            ${ent.items.map((it) => {
-                              const subItem = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
-                              const esPagado = it.estado === 'PAGADO';
-                              return `
-                                <div class="flex items-center justify-between gap-2 text-xs bg-crema-100/70 rounded-xl px-2.5 py-1.5">
-                                  <div class="min-w-0">
-                                    <span class="font-bold text-tierra-900">${escaparHTML(it.nombre)}</span>
-                                    <span class="text-tierra-700 font-semibold"> × ${Number(it.cantidad) || 1}</span>
-                                    <span class="text-tierra-600 text-[11px]"> (${formatearMoneda(it.precioUnitario)} c/u)</span>
-                                  </div>
-                                  <div class="flex items-center gap-2 shrink-0">
-                                    <span class="font-extrabold text-tierra-900">${formatearMoneda(subItem)}</span>
-                                    <span class="px-2 py-0.5 rounded-lg text-[10px] font-extrabold ${esPagado
-                                      ? 'bg-salvia-100 text-salvia-700'
-                                      : 'bg-terracota-100 text-terracota-700'}">
-                                      ${esPagado ? 'PAGADO' : 'PENDIENTE'}
-                                    </span>
-                                  </div>
-                                </div>
-                              `;
-                            }).join('')}
+                    <div class="space-y-2">
+                      ${cliGrupo.entregas.map((ent) => `
+                        <div class="rounded-xl bg-crema-100/80 border border-tierra-200 p-2.5 space-y-1.5">
+                          <div class="flex items-center justify-between gap-2 text-[11px] text-tierra-600">
+                            <span class="font-semibold">Hora / registro: ${escaparHTML(ent.fechaCompleta)}</span>
+                            ${ent.nota ? `<span class="italic truncate max-w-[200px]">Nota: ${escaparHTML(ent.nota)}</span>` : ''}
                           </div>
-                        `;
-                      }).join('')}
+                          ${ent.items.map((it) => {
+                            const sub = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
+                            const esPagado = it.estado === 'PAGADO';
+                            return `
+                              <div class="flex items-center justify-between gap-2 text-xs bg-white rounded-lg px-2.5 py-1.5 border border-tierra-200/80">
+                                <div class="min-w-0">
+                                  <span class="font-bold text-tierra-900">${escaparHTML(it.nombre)}</span>
+                                  <span class="text-tierra-600 font-semibold"> × ${Number(it.cantidad) || 1}</span>
+                                  <span class="text-[11px] text-tierra-600"> (${formatearMoneda(it.precioUnitario)} c/u)</span>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                  <span class="font-extrabold text-tierra-900">${formatearMoneda(sub)}</span>
+                                  <button
+                                    type="button"
+                                    data-action="alternar-item"
+                                    data-venta-id="${escaparHTML(ent.ventaId)}"
+                                    data-item-id="${escaparHTML(it.id)}"
+                                    class="px-2 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer ${esPagado
+                                      ? 'bg-salvia-100 text-salvia-700'
+                                      : 'bg-terracota-100 text-terracota-700'}"
+                                  >
+                                    ${esPagado ? 'PAGADO' : 'PENDIENTE'}
+                                  </button>
+                                </div>
+                              </div>
+                            `;
+                          }).join('')}
+                        </div>
+                      `).join('')}
                     </div>
                   </div>
                 `;
@@ -5093,602 +5117,130 @@
       }).join('');
     }
 
-    async function ubicarBodegaAutomaticamenteEnMapa(cli) {
-      if (!cli) return;
-      let latNum = Number.isFinite(cli.lat) ? Number(cli.lat) : parseFloat(cli.lat);
-      let lngNum = Number.isFinite(cli.lng) ? Number(cli.lng) : parseFloat(cli.lng);
-
-      const linkGuardado = obtenerLinkUbicacionCliente(cli);
-      if ((!Number.isFinite(latNum) || !Number.isFinite(lngNum)) && linkGuardado) {
-        const coordsLink = extraerCoordenadasDeLink(linkGuardado);
-        if (coordsLink) {
-          latNum = coordsLink.lat;
-          lngNum = coordsLink.lng;
-        }
-      }
-
-      if ((!Number.isFinite(latNum) || !Number.isFinite(lngNum)) && (cli.direccion || cli.zona)) {
-        const coordsDir = await geocodificarDireccionSiEsPosible(cli.direccion, cli.zona);
-        if (coordsDir) {
-          latNum = coordsDir.lat;
-          lngNum = coordsDir.lng;
-          cli.lat = Number(latNum.toFixed(6));
-          cli.lng = Number(lngNum.toFixed(6));
-          if (!cli.linkUbicacion) {
-            cli.linkUbicacion = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cli.lat + ',' + cli.lng)}`;
-          }
-          guardarEstadoLocal();
-        }
-      }
-
-      if (Number.isFinite(latNum) && Number.isFinite(lngNum) && mapaLeafletInstance) {
-        mapaLeafletInstance.setView([latNum, lngNum], Math.max(mapaLeafletInstance.getZoom() || 15, 16), { animate: true });
-      }
-    }
-
-    function poblarSelectorBodegasMapa() {
-      const sel = document.getElementById('selectBodegaMarcarMapa');
-      if (!sel) return;
-      const valorAnterior = sel.value;
-
-      if (estadoApp.clientes.length === 0) {
-        sel.innerHTML = '<option value="">Primero crea una bodega en Clientes</option>';
-        return;
-      }
-
-      sel.innerHTML = estadoApp.clientes
-        .map((c) => {
-          const tieneMarca = Number.isFinite(c.lat) && Number.isFinite(c.lng);
-          const estadoMarca = tieneMarca ? ' [Marcada]' : ' [Sin marcar]';
-          return `<option value="${escaparHTML(c.id)}">${escaparHTML(c.nombre)} (${escaparHTML(c.zona || 'General')})${estadoMarca}</option>`;
-        })
-        .join('');
-
-      if (valorAnterior && estadoApp.clientes.some((c) => c.id === valorAnterior)) {
-        sel.value = valorAnterior;
-      }
-    }
-
-    function actualizarTextoModoMarcarMapa() {
-      const btn = document.getElementById('btnModoMarcarMapa');
-      const ayuda = document.getElementById('ayudaMarcadoMapa');
-      const sel = document.getElementById('selectBodegaMarcarMapa');
-      const cli = estadoApp.clientes.find((c) => c.id === (sel?.value || ''));
-
-      if (btn) {
-        btn.textContent = modoMarcarEnMapa ? 'Marcar tocando mapa: ON' : 'Marcar tocando mapa: OFF';
-        btn.className = modoMarcarEnMapa
-          ? 'flex-1 py-2.5 px-3.5 rounded-2xl bg-terracota-600 hover:bg-terracota-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer'
-          : 'flex-1 py-2.5 px-3.5 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold transition cursor-pointer';
-      }
-
-      if (ayuda) {
-        if (!cli) {
-          ayuda.textContent = 'Crea una bodega primero o selecciona una en la lista para ubicarla en el mapa.';
-        } else if (modoMarcarEnMapa) {
-          ayuda.textContent = `Toca la calle exacta para "${cli.nombre}" o usa "Fijar en centro (+)".`;
-        } else {
-          ayuda.textContent = `Modo marcar en pausa para "${cli.nombre}". Activa el botón rojo para marcar tocando el mapa.`;
-        }
-      }
-    }
-
-    async function marcarBodegaEnCoordenadas(lat, lng, origenTexto = 'en el mapa') {
-      const sel = document.getElementById('selectBodegaMarcarMapa');
-      const cliId = (sel?.value || '').trim();
-      if (!cliId) {
-        mostrarToast('Selecciona primero una bodega en la lista para marcar su ubicación.', 'error');
-        return;
-      }
-
-      const cli = estadoApp.clientes.find((c) => c.id === cliId);
-      if (!cli) {
-        mostrarToast('No se encontró la bodega seleccionada.', 'error');
-        return;
-      }
-
-      const latFija = Number(Number(lat).toFixed(6));
-      const lngFija = Number(Number(lng).toFixed(6));
-
-      const confirmar = window.confirm(
-        `¿Deseas asignar esta ubicación (${latFija}, ${lngFija}) a "${cli.nombre}"?`
-      );
-      if (!confirmar) return;
-
-      cli.lat = latFija;
-      cli.lng = lngFija;
-      cli.linkUbicacion = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latFija + ',' + lngFija)}`;
-      registrarBitacoraCliente(cli, `Marcó ubicación en el mapa (${latFija}, ${lngFija}) ${origenTexto}`);
-
-      await persistirCambios(`Ubicación marcada para "${cli.nombre}" (${latFija}, ${lngFija}).`);
-      poblarSelectorBodegasMapa();
-      const selDespues = document.getElementById('selectBodegaMarcarMapa');
-      if (selDespues) selDespues.value = cli.id;
-      actualizarTextoModoMarcarMapa();
-      if (mapaLeafletInstance) mapaLeafletInstance._evitarFitBoundsTrasMarcar = true;
-      renderMapaYListaGPS();
-    }
-
-    async function marcarCentroMiraEnMapa() {
-      if (!mapaLeafletInstance) {
-        mostrarToast('El mapa aún no está listo.', 'error');
-        return;
-      }
-      const centro = mapaLeafletInstance.getCenter();
-      if (!centro || !Number.isFinite(centro.lat) || !Number.isFinite(centro.lng)) {
-        mostrarToast('No se pudo leer el centro del mapa.', 'error');
-        return;
-      }
-      await marcarBodegaEnCoordenadas(centro.lat, centro.lng, 'con mira central (+)');
-    }
-
-    async function buscarCalleEnMapa() {
-      const inp = document.getElementById('buscarCalleMapa');
-      const texto = (inp?.value || '').trim();
-      if (!texto) {
-        mostrarToast('Escribe una calle, avenida o sector para buscar en el mapa.', 'info');
-        return;
-      }
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        mostrarToast('Sin conexión a internet para buscar calles. Puedes mover el mapa y tocar el punto exacto.', 'info');
-        return;
-      }
-
-      mostrarToast(`Buscando "${texto}"...`, 'info');
-      const consulta = /venezuela|aragua|cagua|villa de cura|maracay/i.test(texto)
-        ? texto
-        : `${texto}, Aragua, Venezuela`;
-
-      try {
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(consulta)}`;
-        const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
-        if (!resp.ok) {
-          mostrarToast('No se pudo completar la búsqueda de la calle.', 'error');
-          return;
-        }
-        const resultados = await resp.json();
-        if (!Array.isArray(resultados) || resultados.length === 0) {
-          mostrarToast('No se encontró esa calle. Prueba con otro nombre o acerca el mapa manualmente.', 'info');
-          return;
-        }
-        const lat = parseFloat(resultados[0].lat);
-        const lng = parseFloat(resultados[0].lon);
-        if (Number.isFinite(lat) && Number.isFinite(lng) && mapaLeafletInstance) {
-          mapaLeafletInstance.setView([lat, lng], 17, { animate: true });
-          mostrarToast(`Ubicado en: ${resultados[0].display_name.split(',').slice(0, 3).join(',')}. Alinea la mira (+) y toca "Fijar en centro (+)" o toca el punto.`, 'exito');
-        }
-      } catch (e) {
-        mostrarToast('Error al buscar la dirección. Puedes acercar el mapa y marcar directamente.', 'error');
-      }
-    }
-
-    async function marcarBodegaConGPSActual() {
-      const sel = document.getElementById('selectBodegaMarcarMapa');
-      const cliId = (sel?.value || '').trim();
-      if (!cliId) {
-        mostrarToast('Selecciona primero una bodega en la lista.', 'error');
-        return;
-      }
-      if (!navigator.geolocation) {
-        mostrarToast('Este dispositivo no soporta GPS.', 'error');
-        return;
-      }
-      mostrarToast('Obteniendo posición GPS para marcar la bodega...', 'info');
-      navigator.geolocation.getCurrentPosition(
-        async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          ubicacionUsuarioActual = { lat, lng };
-          await marcarBodegaEnCoordenadas(lat, lng, 'mediante GPS');
-        },
-        () => {
-          mostrarToast('No se pudo obtener tu ubicación GPS. Revisa los permisos de ubicación.', 'error');
-        },
-        { enableHighAccuracy: true, timeout: 10000 }
-      );
-    }
-
-    async function quitarMarcaMapaSeleccionada() {
-      const sel = document.getElementById('selectBodegaMarcarMapa');
-      const cliId = (sel?.value || '').trim();
-      if (!cliId) {
-        mostrarToast('Selecciona una bodega para quitar su marca.', 'error');
-        return;
-      }
-      const cli = estadoApp.clientes.find((c) => c.id === cliId);
-      if (!cli) return;
-
-      cli.lat = null;
-      cli.lng = null;
-      if (bodegaRutaSeleccionadaId === cli.id) {
-        bodegaRutaSeleccionadaId = null;
-        if (capaRutaLeaflet) capaRutaLeaflet.clearLayers();
-        const panelRuta = document.getElementById('panelRutaBodega');
-        if (panelRuta) panelRuta.classList.add('hidden');
-      }
-      registrarBitacoraCliente(cli, 'Quitó la marca de ubicación del mapa');
-      await persistirCambios(`Marca quitada de "${cli.nombre}".`);
-      poblarSelectorBodegasMapa();
-      const selDespues = document.getElementById('selectBodegaMarcarMapa');
-      if (selDespues) selDespues.value = cli.id;
-      actualizarTextoModoMarcarMapa();
-      renderMapaYListaGPS();
-    }
-
-    function calcularDistanciaKm(lat1, lng1, lat2, lng2) {
-      const R = 6371;
-      const toRad = (deg) => (deg * Math.PI) / 180;
-      const dLat = toRad(lat2 - lat1);
-      const dLng = toRad(lng2 - lng1);
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-        Math.sin(dLng / 2) * Math.sin(dLng / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return R * c;
-    }
-
-    function obtenerOrigenParaRuta() {
-      if (ubicacionUsuarioActual && Number.isFinite(ubicacionUsuarioActual.lat) && Number.isFinite(ubicacionUsuarioActual.lng)) {
-        return { lat: ubicacionUsuarioActual.lat, lng: ubicacionUsuarioActual.lng };
-      }
-      const ubMap = estadoApp.ubicacionesUsuarios || {};
-      const entries = Object.values(ubMap).filter((u) => u && Number.isFinite(parseFloat(u.lat)) && Number.isFinite(parseFloat(u.lng)));
-      if (entries.length > 0) {
-        return { lat: parseFloat(entries[0].lat), lng: parseFloat(entries[0].lng) };
-      }
-      return null;
-    }
-
-    async function trazarRutaEnLaApp(trazarLinea = true) {
-      const panel = document.getElementById('panelRutaBodega');
-      const tituloEl = document.getElementById('tituloRutaActiva');
-      const detalleEl = document.getElementById('detalleRutaActiva');
-      const linkGmaps = document.getElementById('btnRutaGoogleMapsPanel');
-      if (!bodegaRutaSeleccionadaId) return;
-
-      const cli = estadoApp.clientes.find((c) => c.id === bodegaRutaSeleccionadaId);
-      if (!cli || !Number.isFinite(cli.lat) || !Number.isFinite(cli.lng)) return;
-
-      const destLat = Number(cli.lat);
-      const destLng = Number(cli.lng);
-
-      if (panel) panel.classList.remove('hidden');
-      if (tituloEl) tituloEl.textContent = `Ruta hacia: ${cli.nombre}`;
-
-      let origen = obtenerOrigenParaRuta();
-      if (!origen && navigator.geolocation) {
-        try {
-          const pos = await new Promise((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 7000 });
-          });
-          origen = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          ubicacionUsuarioActual = origen;
-          renderMarcadorUsuarioLeaflet(origen.lat, origen.lng);
-        } catch (e) {}
-      }
-
-      if (linkGmaps) {
-        linkGmaps.href = origen
-          ? `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origen.lat + ',' + origen.lng)}&destination=${encodeURIComponent(destLat + ',' + destLng)}&travelmode=driving`
-          : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destLat + ',' + destLng)}&travelmode=driving`;
-      }
-
-      if (!origen) {
-        if (detalleEl) detalleEl.textContent = `Destino: ${destLat.toFixed(5)}, ${destLng.toFixed(5)}. Activa "Ubicarme" para trazar la ruta desde tu posición.`;
-        if (mapaLeafletInstance) mapaLeafletInstance.setView([destLat, destLng], 16, { animate: true });
-        return;
-      }
-
-      const distDirecta = calcularDistanciaKm(origen.lat, origen.lng, destLat, destLng);
-      if (detalleEl) {
-        detalleEl.textContent = `Distancia en línea recta: ${distDirecta.toFixed(2)} km · Calculando ruta por calles...`;
-      }
-
-      if (!trazarLinea) return;
-
-      if (!capaRutaLeaflet && mapaLeafletInstance && typeof L !== 'undefined') {
-        capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
-      }
-      if (capaRutaLeaflet) capaRutaLeaflet.clearLayers();
-
-      let coordsRuta = [[origen.lat, origen.lng], [destLat, destLng]];
-      let distCalleKm = distDirecta;
-      let durMin = Math.max(1, Math.round((distDirecta / 30) * 60));
-
-      try {
-        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${origen.lng},${origen.lat};${destLng},${destLat}?overview=full&geometries=geojson`;
-        const resp = await fetch(osrmUrl);
-        if (resp.ok) {
-          const data = await resp.json();
-          const rutaObj = data?.routes?.[0];
-          const geom = rutaObj?.geometry?.coordinates;
-          if (Array.isArray(geom) && geom.length > 1) {
-            coordsRuta = geom.map(([lon, la]) => [la, lon]);
-            if (Number.isFinite(rutaObj.distance)) distCalleKm = rutaObj.distance / 1000;
-            if (Number.isFinite(rutaObj.duration)) durMin = Math.max(1, Math.round(rutaObj.duration / 60));
-          }
-        }
-      } catch (e) {}
-
-      if (capaRutaLeaflet && typeof L !== 'undefined') {
-        const linea = L.polyline(coordsRuta, {
-          color: '#287D5A',
-          weight: 5,
-          opacity: 0.9
-        }).addTo(capaRutaLeaflet);
-
-        if (mapaLeafletInstance) {
-          mapaLeafletInstance.fitBounds(linea.getBounds(), { padding: [40, 40] });
-        }
-      }
-
-      if (detalleEl) {
-        detalleEl.textContent = `Ruta por calles: ${distCalleKm.toFixed(2)} km · Tiempo aprox: ${durMin} min`;
-      }
-    }
-
-    function seleccionarBodegaParaRuta(clienteId) {
-      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
-      if (!cli) return;
-      bodegaRutaSeleccionadaId = cli.id;
-
-      const sel = document.getElementById('selectBodegaMarcarMapa');
-      if (sel && estadoApp.clientes.some((c) => c.id === cli.id)) {
-        sel.value = cli.id;
-        actualizarTextoModoMarcarMapa();
-      }
-
-      if (!Number.isFinite(cli.lat) || !Number.isFinite(cli.lng)) {
-        mostrarToast(`"${cli.nombre}" aún no tiene punto en el mapa. Toca el mapa para marcarla.`, 'info');
-        return;
-      }
-
-      if (mapaLeafletInstance) {
-        mapaLeafletInstance.setView([Number(cli.lat), Number(cli.lng)], 16, { animate: true });
-      }
-      trazarRutaEnLaApp(false);
-    }
-
-    function limpiarRutaMapa() {
-      bodegaRutaSeleccionadaId = null;
-      if (capaRutaLeaflet) capaRutaLeaflet.clearLayers();
-      const panel = document.getElementById('panelRutaBodega');
-      if (panel) panel.classList.add('hidden');
-    }
-
-    function renderMarcadorUsuarioLeaflet(lat, lng) {
-      if (!mapaLeafletInstance || typeof L === 'undefined') return;
-      if (marcadorUsuarioLeaflet) {
-        mapaLeafletInstance.removeLayer(marcadorUsuarioLeaflet);
-      }
-      marcadorUsuarioLeaflet = L.circleMarker([lat, lng], {
-        radius: 9,
-        fillColor: '#287D5A',
-        color: '#FFFFFF',
-        weight: 3,
-        opacity: 1,
-        fillOpacity: 0.95
-      })
-        .addTo(mapaLeafletInstance)
-        .bindPopup('<strong>Tu ubicación GPS actual</strong>');
-    }
-
-    function renderUbicacionesUsuariosEnMapa() {
-      if (!mapaLeafletInstance || typeof L === 'undefined') return;
-      if (!capaUsuariosLeaflet) {
-        capaUsuariosLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
-      }
-      capaUsuariosLeaflet.clearLayers();
-
-      const ubMap = estadoApp.ubicacionesUsuarios || {};
-      const actualKey = (usuarioActual?.email || 'Modo Local').toLowerCase();
-
-      Object.entries(ubMap).forEach(([clave, info]) => {
-        if (!info || clave.toLowerCase() === actualKey) return;
-        const latU = parseFloat(info.lat);
-        const lngU = parseFloat(info.lng);
-        if (!Number.isFinite(latU) || !Number.isFinite(lngU)) return;
-
-        L.circleMarker([latU, lngU], {
-          radius: 8,
-          fillColor: '#B56E1E',
-          color: '#FFFDF9',
-          weight: 2.5,
-          opacity: 1,
-          fillOpacity: 0.92
-        })
-          .addTo(capaUsuariosLeaflet)
-          .bindPopup(`
-            <div style="font-size:12px;line-height:1.35;">
-              <strong>${escaparHTML(info.usuario || clave)}</strong><br/>
-              <span style="color:#633A29;">Ubicación activa en ruta</span><br/>
-              <span style="font-size:10px;color:#824E38;">${escaparHTML(info.actualizadoEn || '')}</span>
-            </div>
-          `);
+    function crearIconoPinUsuario(esActual) {
+      const colorFondo = esActual ? '#1F6347' : '#B56E1E';
+      return L.divIcon({
+        className: 'colmena-pin-wrapper',
+        iconSize: [32, 40],
+        iconAnchor: [16, 40],
+        popupAnchor: [0, -38],
+        html: `<div class="colmena-pin"><div class="colmena-pin-head" style="background:${colorFondo};"><div class="colmena-pin-dot"></div></div></div>`
       });
     }
 
-    function centrarMapaEnMiUbicacion() {
+    async function capturarYGuardarUbicacionExactaUsuario(centrarMapa = true) {
       if (!navigator.geolocation) {
-        mostrarToast('Este dispositivo no soporta geolocalización.', 'error');
+        mostrarToast('Este dispositivo no soporta geolocalización GPS.', 'error');
         return;
       }
-      mostrarToast('Buscando tu ubicación en el mapa...', 'info');
+      mostrarToast('Obteniendo ubicación exacta del usuario...', 'info');
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
-          const lat = pos.coords.latitude;
-          const lng = pos.coords.longitude;
-          ubicacionUsuarioActual = { lat, lng };
-          if (mapaLeafletInstance) {
-            mapaLeafletInstance.setView([lat, lng], 16);
-            renderMarcadorUsuarioLeaflet(lat, lng);
-          }
+          const latFija = Number(Number(pos.coords.latitude).toFixed(6));
+          const lngFija = Number(Number(pos.coords.longitude).toFixed(6));
+          const precisionM = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null;
           const actor = usuarioActual?.email || 'Modo Local';
           const claveUsuario = actor.toLowerCase();
+
+          ubicacionUsuarioActual = { lat: latFija, lng: lngFija, accuracy: precisionM };
           if (!estadoApp.ubicacionesUsuarios || typeof estadoApp.ubicacionesUsuarios !== 'object') {
             estadoApp.ubicacionesUsuarios = {};
           }
           estadoApp.ubicacionesUsuarios[claveUsuario] = {
             usuario: actor,
-            lat: Number(lat.toFixed(6)),
-            lng: Number(lng.toFixed(6)),
+            lat: latFija,
+            lng: lngFija,
+            accuracy: precisionM,
             actualizadoEn: obtenerFechaHoraActual()
           };
-          renderUbicacionesUsuariosEnMapa();
-          await persistirCambios('Mapa centrado en tu ubicación actual.');
-          if (bodegaRutaSeleccionadaId) {
-            trazarRutaEnLaApp(false);
+
+          if (centrarMapa && mapaLeafletInstance) {
+            mapaLeafletInstance._evitarFitBoundsTrasMarcar = true;
+            mapaLeafletInstance.setView([latFija, lngFija], Math.max(mapaLeafletInstance.getZoom() || 15, 16), { animate: true });
           }
+
+          await persistirCambios(`Ubicación exacta guardada para ${actor} (${latFija}, ${lngFija}).`);
+          if (vistaActual === 'mapa') renderMapaYListaGPS();
+          if (vistaActual === 'rutas') renderRutasCatalogo();
+          if (bodegaRutaSeleccionadaId) trazarRutaEnLaApp(false);
         },
         () => {
-          mostrarToast('No se pudo obtener tu ubicación GPS.', 'error');
+          mostrarToast('No se pudo obtener la ubicación GPS. Revisa los permisos de ubicación.', 'error');
         },
         { enableHighAccuracy: true, timeout: 10000 }
       );
     }
 
-    const TILE_CACHE_DB_NAME = 'la_colmena_map_tiles_v1';
-    const TILE_CACHE_STORE = 'tiles';
-    const TILE_BLOB_CACHE = new Map();
-    const TILE_URL_CACHE = new Map();
-    let tileDbPromise = null;
+    function renderUbicacionesUsuariosEnRutas() {
+      const lista = document.getElementById('listaUbicacionesUsuariosRutas');
+      const cont = document.getElementById('contadorUbicacionesUsuariosRutas');
+      if (!lista) return;
 
-    function abrirCacheTilesDB() {
-      if (tileDbPromise) return tileDbPromise;
-      tileDbPromise = new Promise((resolve) => {
-        try {
-          if (typeof indexedDB === 'undefined') return resolve(null);
-          const req = indexedDB.open(TILE_CACHE_DB_NAME, 1);
-          req.onupgradeneeded = () => {
-            const db = req.result;
-            if (!db.objectStoreNames.contains(TILE_CACHE_STORE)) {
-              db.createObjectStore(TILE_CACHE_STORE);
-            }
-          };
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => resolve(null);
-        } catch (e) {
-          resolve(null);
-        }
-      });
-      return tileDbPromise;
-    }
+      const ubMap = estadoApp.ubicacionesUsuarios && typeof estadoApp.ubicacionesUsuarios === 'object'
+        ? estadoApp.ubicacionesUsuarios
+        : {};
+      const entries = Object.entries(ubMap)
+        .filter(([, info]) => info && Number.isFinite(parseFloat(info.lat)) && Number.isFinite(parseFloat(info.lng)))
+        .map(([clave, info]) => ({
+          clave,
+          usuario: info.usuario || clave,
+          lat: Number(parseFloat(info.lat).toFixed(6)),
+          lng: Number(parseFloat(info.lng).toFixed(6)),
+          accuracy: Number.isFinite(Number(info.accuracy)) ? Math.round(Number(info.accuracy)) : null,
+          actualizadoEn: info.actualizadoEn || ''
+        }));
 
-    async function leerTileCacheado(key) {
-      if (TILE_BLOB_CACHE.has(key)) return TILE_BLOB_CACHE.get(key);
-      const db = await abrirCacheTilesDB();
-      if (!db) return null;
-      return new Promise((resolve) => {
-        try {
-          const tx = db.transaction(TILE_CACHE_STORE, 'readonly');
-          const store = tx.objectStore(TILE_CACHE_STORE);
-          const req = store.get(key);
-          req.onsuccess = () => {
-            const val = req.result || null;
-            if (val) TILE_BLOB_CACHE.set(key, val);
-            resolve(val);
-          };
-          req.onerror = () => resolve(null);
-        } catch (e) {
-          resolve(null);
-        }
-      });
-    }
+      if (cont) {
+        cont.textContent = `${entries.length} ${entries.length === 1 ? 'usuario ubicado' : 'usuarios ubicados'}`;
+      }
 
-    async function guardarTileCacheado(key, blob) {
-      if (!blob) return;
-      TILE_BLOB_CACHE.set(key, blob);
-      try {
-        const db = await abrirCacheTilesDB();
-        if (!db) return;
-        const tx = db.transaction(TILE_CACHE_STORE, 'readwrite');
-        tx.objectStore(TILE_CACHE_STORE).put(blob, key);
-      } catch (e) {}
-    }
+      if (entries.length === 0) {
+        lista.innerHTML = `
+          <div class="sm:col-span-2 rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-tierra-600">
+            Aún no hay ubicaciones exactas de usuarios registradas. Toca <strong>"Marcar mi ubicación exacta"</strong> para fijar la tuya en el mapa.
+          </div>
+        `;
+        return;
+      }
 
-    function obtenerObjectUrlTile(key, blob) {
-      if (TILE_URL_CACHE.has(key)) return TILE_URL_CACHE.get(key);
-      const objUrl = URL.createObjectURL(blob);
-      TILE_URL_CACHE.set(key, objUrl);
-      return objUrl;
-    }
-
-    function crearCapaCacheable(layerKey, urlTemplate, options = {}) {
-      if (typeof L === 'undefined') return null;
-      const CacheableTileLayer = L.TileLayer.extend({
-        createTile: function (coords, done) {
-          const tile = document.createElement('img');
-          tile.alt = '';
-          tile.decoding = 'async';
-          tile.setAttribute('role', 'presentation');
-          const url = this.getTileUrl(coords);
-          const cacheKey = `${layerKey}_${coords.z}_${coords.x}_${coords.y}`;
-
-          if (TILE_BLOB_CACHE.has(cacheKey)) {
-            const cachedMemBlob = TILE_BLOB_CACHE.get(cacheKey);
-            if (cachedMemBlob instanceof Blob && cachedMemBlob.size > 0) {
-              tile.onload = () => done(null, tile);
-              tile.onerror = () => done(null, tile);
-              tile.src = obtenerObjectUrlTile(cacheKey, cachedMemBlob);
-              return tile;
-            }
-          }
-
-          leerTileCacheado(cacheKey).then(async (cachedBlob) => {
-            if (cachedBlob instanceof Blob && cachedBlob.size > 0) {
-              tile.onload = () => done(null, tile);
-              tile.onerror = () => done(null, tile);
-              tile.src = obtenerObjectUrlTile(cacheKey, cachedBlob);
-              return;
-            }
-
-            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-              done(null, tile);
-              return;
-            }
-
-            try {
-              const resp = await fetch(url, { mode: 'cors' });
-              if (!resp.ok) {
-                tile.src = url;
-                tile.onload = () => done(null, tile);
-                tile.onerror = () => done(null, tile);
-                return;
-              }
-              const blob = await resp.blob();
-              if (blob && blob.size > 0) {
-                guardarTileCacheado(cacheKey, blob);
-                tile.onload = () => done(null, tile);
-                tile.onerror = () => done(null, tile);
-                tile.src = obtenerObjectUrlTile(cacheKey, blob);
-              } else {
-                done(null, tile);
-              }
-            } catch (err) {
-              tile.src = url;
-              tile.onload = () => done(null, tile);
-              tile.onerror = () => done(null, tile);
-            }
-          }).catch(() => {
-            tile.src = url;
-            tile.onload = () => done(null, tile);
-            tile.onerror = () => done(null, tile);
-          });
-
-          return tile;
-        }
-      });
-
-      return new CacheableTileLayer(urlTemplate, {
-        maxZoom: 20,
-        maxNativeZoom: 19,
-        keepBuffer: 4,
-        updateWhenIdle: false,
-        updateWhenZooming: false,
-        crossOrigin: true,
-        ...options
-      });
+      const actualKey = (usuarioActual?.email || 'Modo Local').toLowerCase();
+      lista.innerHTML = entries.map((u) => {
+        const esActual = u.clave.toLowerCase() === actualKey;
+        const linkMaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.lat + ',' + u.lng)}`;
+        return `
+          <div class="rounded-2xl bg-white border border-tierra-200 p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-extrabold text-tierra-900 truncate flex items-center gap-1.5">
+                <span>${escaparHTML(u.usuario)}</span>
+                ${esActual ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-salvia-100 text-salvia-700">Tú</span>' : ''}
+              </div>
+              <div class="text-[11px] text-tierra-700 font-semibold">
+                ${u.lat}, ${u.lng}${u.accuracy !== null ? ` · ±${u.accuracy}m` : ''}
+              </div>
+              ${u.actualizadoEn ? `<div class="text-[10px] text-tierra-600">${escaparHTML(u.actualizadoEn)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                data-action="ver-usuario-en-mapa"
+                data-lat="${u.lat}"
+                data-lng="${u.lng}"
+                class="px-2.5 py-1.5 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-[11px] font-extrabold cursor-pointer"
+              >
+                Ver en mapa
+              </button>
+              <a
+                href="${escaparHTML(linkMaps)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="px-2.5 py-1.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-[11px] font-bold"
+              >
+                Maps
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
     }
 
     function crearIconoPinBodega(tieneDeuda) {
@@ -5702,202 +5254,75 @@
       });
     }
 
-    async function eliminarUbicacionBodegaDesdePin(clienteId) {
-      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
-      if (!cli) return;
-      const confirmar = window.confirm(
-        `¿Estás segura de que deseas eliminar la ubicación guardada en el mapa para "${cli.nombre}"?`
-      );
-      if (!confirmar) return;
-
-      cli.lat = null;
-      cli.lng = null;
-      cli.linkUbicacion = '';
-      if (bodegaRutaSeleccionadaId === cli.id) {
-        bodegaRutaSeleccionadaId = null;
-        if (capaRutaLeaflet) capaRutaLeaflet.clearLayers();
-        const panelRuta = document.getElementById('panelRutaBodega');
-        if (panelRuta) panelRuta.classList.add('hidden');
+    function asegurarMapaLeaflet() {
+      const mapEl = document.getElementById('mapaGeneralLeaflet');
+      if (!mapEl) return null;
+      if (typeof L === 'undefined') {
+        mapEl.innerHTML = '<div style="padding:1.5rem;font-size:13px;color:#633A29;">No se pudo cargar la librería del mapa (sin internet). Puedes usar los enlaces directos de Google Maps en cada bodega.</div>';
+        return null;
       }
-      registrarBitacoraCliente(cli, 'Eliminó la ubicación desde el pin del mapa');
-      await persistirCambios(`Ubicación de "${cli.nombre}" eliminada.`);
-      poblarSelectorBodegasMapa();
-      renderMapaYListaGPS();
-    }
-
-    async function trazarRutaDesdeMiUbicacionHastaBodega(clienteId) {
-      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
-      if (!cli || !Number.isFinite(cli.lat) || !Number.isFinite(cli.lng)) {
-        mostrarToast('Esta bodega no tiene una ubicación marcada en el mapa.', 'error');
-        return;
-      }
-      bodegaRutaSeleccionadaId = cli.id;
-      if (mapaLeafletInstance) {
-        mapaLeafletInstance.closePopup();
-      }
-      await trazarRutaEnLaApp(true);
-    }
-
-    window.__laColmenaEliminarPin = eliminarUbicacionBodegaDesdePin;
-    window.__laColmenaRutaDesdePin = trazarRutaDesdeMiUbicacionHastaBodega;
-
-    function inicializarMapaLeafletSiExiste() {
-      const divMapa = document.getElementById('mapaGeneralLeaflet');
-      if (!divMapa || typeof L === 'undefined') return null;
 
       if (!mapaLeafletInstance) {
-        mapaLeafletInstance = L.map('mapaGeneralLeaflet', {
-          zoomControl: true,
-          maxZoom: 20
-        }).setView([10.1869, -67.4569], 13);
-
-        const capaCallesNitidasGoogle = crearCapaCacheable('google_street', 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
-          attribution: '&copy; Google Maps'
+        mapaLeafletInstance = L.map(mapEl, {
+          center: [10.025, -67.488],
+          zoom: 14,
+          maxZoom: 20,
+          zoomControl: true
         });
 
-        const capaSateliteBase = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri World Imagery'
+        const capaCalles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap',
+          maxZoom: 20,
+          maxNativeZoom: 19
         });
 
-        const capaNombresSatelite = crearCapaCacheable('esri_labels', 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri'
+        const capaCallesDetallada = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO',
+          subdomains: 'abcd',
+          maxZoom: 20,
+          maxNativeZoom: 19
         });
 
-        const grupoHibridoSateliteCalles = L.layerGroup([capaSateliteBase, capaNombresSatelite]);
-
-        const capaCallesEsri = crearCapaCacheable('esri_street', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri'
+        const capaSatelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri',
+          maxZoom: 20,
+          maxNativeZoom: 19
         });
 
-        const capaCallesOSM = crearCapaCacheable('osm_nitido', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap'
+        const capaEtiquetasSatelite = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; CARTO',
+          subdomains: 'abcd',
+          maxZoom: 20,
+          maxNativeZoom: 19
         });
 
-        const capaSateliteEsri = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri World Imagery'
-        });
+        const grupoSateliteConCalles = L.layerGroup([capaSatelite, capaEtiquetasSatelite]);
 
-        const CapaSinInternetGrid = L.GridLayer.extend({
-          createTile: function (coords) {
-            const tile = document.createElement('canvas');
-            const size = this.getTileSize();
-            tile.width = size.x;
-            tile.height = size.y;
-            const ctx = tile.getContext('2d');
-            if (!ctx) return tile;
-
-            ctx.fillStyle = '#F4EFE6';
-            ctx.fillRect(0, 0, size.x, size.y);
-
-            ctx.fillStyle = '#EAE2D3';
-            const step = size.x / 4;
-            for (let gx = 0; gx < 4; gx++) {
-              for (let gy = 0; gy < 4; gy++) {
-                if ((gx + gy) % 2 === 0) {
-                  ctx.fillRect(gx * step + 3, gy * step + 3, step - 6, step - 6);
-                }
-              }
-            }
-
-            ctx.strokeStyle = '#D6CBB8';
-            ctx.lineWidth = 1;
-            for (let i = 1; i < 4; i++) {
-              ctx.beginPath();
-              ctx.moveTo(i * step, 0);
-              ctx.lineTo(i * step, size.y);
-              ctx.stroke();
-
-              ctx.beginPath();
-              ctx.moveTo(0, i * step);
-              ctx.lineTo(size.x, i * step);
-              ctx.stroke();
-            }
-
-            ctx.strokeStyle = '#C7B69B';
-            ctx.lineWidth = 2.2;
-            ctx.beginPath();
-            ctx.moveTo(0, size.y * 0.5);
-            ctx.lineTo(size.x, size.y * 0.5);
-            ctx.moveTo(size.x * 0.5, 0);
-            ctx.lineTo(size.x * 0.5, size.y);
-            ctx.stroke();
-
-            ctx.strokeStyle = '#DFD5C5';
-            ctx.lineWidth = 1;
-            ctx.strokeRect(0.5, 0.5, size.x - 1, size.y - 1);
-
-            ctx.fillStyle = 'rgba(99, 58, 41, 0.55)';
-            ctx.font = 'bold 10px system-ui, sans-serif';
-            ctx.fillText(`Z${coords.z} · ${coords.x},${coords.y}`, 8, 16);
-
-            return tile;
-          }
-        });
-
-        const gridOfflineBase = new CapaSinInternetGrid({ maxZoom: 20, tileSize: 256, keepBuffer: 4 });
-        const cacheOfflineOverlay = crearCapaCacheable('osm_nitido', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: 'Modo Sin Internet · Caché local',
-          opacity: 0.92
-        });
-
-        const CapaSinInternetRuta = L.Layer.extend({
-          onAdd: function (map) {
-            this._map = map;
-            this._grid = gridOfflineBase;
-            this._cached = cacheOfflineOverlay;
-            map.addLayer(this._grid);
-            if (this._cached) map.addLayer(this._cached);
-
-            this._hud = L.control({ position: 'bottomleft' });
-            this._hud.onAdd = function () {
-              const div = L.DomUtil.create('div', 'colmena-recorrido-hud');
-              div.innerHTML = 'Modo Sin Internet · Cuadrícula + Caché + Bodegas';
-              return div;
-            };
-            this._hud.addTo(map);
-          },
-          onRemove: function (map) {
-            if (this._cached && map.hasLayer(this._cached)) {
-              map.removeLayer(this._cached);
-            }
-            if (this._grid && map.hasLayer(this._grid)) {
-              map.removeLayer(this._grid);
-            }
-            if (this._hud) {
-              map.removeControl(this._hud);
-              this._hud = null;
-            }
-          }
-        });
-        const capaSinInternetVerRuta = new CapaSinInternetRuta();
-
-        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-          capaSinInternetVerRuta.addTo(mapaLeafletInstance);
-        } else {
-          capaCallesOSM.addTo(mapaLeafletInstance);
-        }
+        capaCalles.addTo(mapaLeafletInstance);
 
         L.control.layers(
           {
-            'Calles Nítidas (Google)': capaCallesNitidasGoogle,
-            'Híbrido Satélite + Calles': grupoHibridoSateliteCalles,
-            'Calles Esri': capaCallesEsri,
-            'Calles OSM': capaCallesOSM,
-            'Satélite (Esri)': capaSateliteEsri,
-            'Sin Internet (Ver Ruta)': capaSinInternetVerRuta
+            'Calles': capaCalles,
+            'Calles Detalladas': capaCallesDetallada,
+            'Satélite + Calles': grupoSateliteConCalles
           },
           null,
           { position: 'topright', collapsed: false }
         ).addTo(mapaLeafletInstance);
 
         capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
-        capaUsuariosLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
-        capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
 
         mapaLeafletInstance.on('click', async (ev) => {
           if (!modoMarcarEnMapa) return;
-          if (!ev || !ev.latlng) return;
-          await marcarBodegaEnCoordenadas(ev.latlng.lat, ev.latlng.lng, 'tocando el mapa');
+          const sel = document.getElementById('selectBodegaMarcarMapa');
+          const bodegaId = sel ? sel.value : '';
+          if (!bodegaId) {
+            mostrarToast('Primero crea o selecciona una bodega para marcar su ubicación en el mapa.', 'info');
+            return;
+          }
+          if (ev && ev.latlng) {
+            await asignarCoordenadasABodegaEnMapa(bodegaId, ev.latlng.lat, ev.latlng.lng, 'tocando el mapa');
+          }
         });
       }
 
@@ -5908,138 +5333,563 @@
       return mapaLeafletInstance;
     }
 
+    function poblarSelectorBodegasMapa() {
+      const sel = document.getElementById('selectBodegaMarcarMapa');
+      if (!sel) return;
+      const valorPrevio = sel.value;
+
+      if (!Array.isArray(estadoApp.clientes) || estadoApp.clientes.length === 0) {
+        sel.innerHTML = '<option value="">Sin bodegas registradas</option>';
+        return;
+      }
+
+      sel.innerHTML = estadoApp.clientes
+        .map((c) => {
+          const tieneCoords = Number.isFinite(parseFloat(c.lat)) && Number.isFinite(parseFloat(c.lng));
+          const marcaTxt = tieneCoords ? ' [Ubicada]' : ' [Sin marca]';
+          return `<option value="${escaparHTML(c.id)}">${escaparHTML(c.nombre)} (${escaparHTML(c.zona || 'General')})${marcaTxt}</option>`;
+        })
+        .join('');
+
+      if (valorPrevio && estadoApp.clientes.some((c) => c.id === valorPrevio)) {
+        sel.value = valorPrevio;
+      }
+    }
+
+    function actualizarUIModoMarcarMapa() {
+      const btn = document.getElementById('btnModoMarcarMapa');
+      const ayuda = document.getElementById('ayudaMarcadoMapa');
+      if (btn) {
+        btn.textContent = modoMarcarEnMapa ? 'Marcar tocando mapa: ON' : 'Marcar tocando mapa: OFF';
+        btn.className = modoMarcarEnMapa
+          ? 'flex-1 py-2.5 px-3.5 rounded-2xl bg-terracota-600 hover:bg-terracota-700 text-white text-xs font-extrabold shadow-2xs transition cursor-pointer'
+          : 'flex-1 py-2.5 px-3.5 rounded-2xl bg-crema-200 hover:bg-tierra-200 text-tierra-900 text-xs font-extrabold shadow-2xs transition cursor-pointer';
+      }
+      if (ayuda) {
+        ayuda.textContent = modoMarcarEnMapa
+          ? 'Modo marcar activo: haz zoom en la calle exacta y toca sobre el punto o usa "Fijar en centro (+)".'
+          : 'Modo marcar desactivado: toca un pin para ver sus opciones o activa "Marcar tocando mapa: ON".';
+      }
+    }
+
+    async function asignarCoordenadasABodegaEnMapa(bodegaId, lat, lng, origenTexto = 'mapa') {
+      const idx = estadoApp.clientes.findIndex((c) => c.id === bodegaId);
+      if (idx === -1) return;
+
+      const latFija = Number(Number(lat).toFixed(6));
+      const lngFija = Number(Number(lng).toFixed(6));
+      const linkGenerado = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latFija + ',' + lngFija)}`;
+
+      estadoApp.clientes[idx].lat = latFija;
+      estadoApp.clientes[idx].lng = lngFija;
+      estadoApp.clientes[idx].linkUbicacion = linkGenerado;
+
+      registrarBitacoraCliente(
+        estadoApp.clientes[idx],
+        `Marcó ubicación en el mapa (${origenTexto}: ${latFija}, ${lngFija})`
+      );
+
+      if (mapaLeafletInstance) {
+        mapaLeafletInstance._evitarFitBoundsTrasMarcar = true;
+      }
+
+      await persistirCambios(
+        `Ubicación guardada para "${estadoApp.clientes[idx].nombre}" (${latFija}, ${lngFija}).`
+      );
+      if (vistaActual === 'mapa') {
+        renderMapaYListaGPS();
+      }
+      if (bodegaRutaSeleccionadaId === bodegaId) {
+        trazarRutaEnLaApp(false);
+      }
+    }
+
+    async function marcarBodegaEnCentroDeMira() {
+      const sel = document.getElementById('selectBodegaMarcarMapa');
+      const bodegaId = sel ? sel.value : '';
+      if (!bodegaId) {
+        mostrarToast('Selecciona una bodega primero.', 'error');
+        return;
+      }
+      const map = asegurarMapaLeaflet();
+      if (!map) return;
+      const centro = map.getCenter();
+      if (!centro) return;
+      await asignarCoordenadasABodegaEnMapa(bodegaId, centro.lat, centro.lng, 'mira central');
+    }
+
+    async function quitarMarcaMapaBodega(bodegaId = null) {
+      const sel = document.getElementById('selectBodegaMarcarMapa');
+      const idObjetivo = bodegaId || (sel ? sel.value : '');
+      if (!idObjetivo) {
+        mostrarToast('Selecciona una bodega para quitar su marca.', 'error');
+        return;
+      }
+
+      const idx = estadoApp.clientes.findIndex((c) => c.id === idObjetivo);
+      if (idx === -1) return;
+
+      estadoApp.clientes[idx].lat = null;
+      estadoApp.clientes[idx].lng = null;
+      estadoApp.clientes[idx].linkUbicacion = '';
+      if (bodegaRutaSeleccionadaId === idObjetivo) {
+        limpiarRutaActivaEnMapa();
+      }
+
+      registrarBitacoraCliente(estadoApp.clientes[idx], 'Quitó la marca de ubicación del mapa');
+      await persistirCambios(`Marca de ubicación quitada de "${estadoApp.clientes[idx].nombre}".`);
+      if (vistaActual === 'mapa') {
+        renderMapaYListaGPS();
+      }
+    }
+
+    async function marcarBodegaConGPSActual() {
+      const sel = document.getElementById('selectBodegaMarcarMapa');
+      const bodegaId = sel ? sel.value : '';
+      if (!bodegaId) {
+        mostrarToast('Selecciona primero una bodega para asignarle tu ubicación GPS.', 'error');
+        return;
+      }
+      if (!navigator.geolocation) {
+        mostrarToast('Este dispositivo no soporta geolocalización GPS.', 'error');
+        return;
+      }
+
+      mostrarToast('Capturando ubicación GPS exacta...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        async (pos) => {
+          const lat = pos.coords.latitude;
+          const lng = pos.coords.longitude;
+          ubicacionUsuarioActual = { lat, lng };
+          await asignarCoordenadasABodegaEnMapa(bodegaId, lat, lng, 'GPS actual');
+          if (mapaLeafletInstance) {
+            mapaLeafletInstance._evitarFitBoundsTrasMarcar = true;
+            mapaLeafletInstance.setView([lat, lng], Math.max(mapaLeafletInstance.getZoom() || 16, 16), { animate: true });
+          }
+        },
+        () => {
+          mostrarToast('No se pudo obtener la ubicación GPS. Revisa los permisos del navegador.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function calcularDistanciaKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLng = ((lng2 - lng1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLng / 2) *
+          Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function limpiarRutaActivaEnMapa() {
+      bodegaRutaSeleccionadaId = null;
+      if (capaRutaLeaflet) {
+        capaRutaLeaflet.clearLayers();
+      }
+      const panel = document.getElementById('panelRutaBodega');
+      if (panel) panel.classList.add('hidden');
+    }
+
+    function obtenerCoordenadasClienteValidas(cliente) {
+      let latNum = parseFloat(cliente.lat);
+      let lngNum = parseFloat(cliente.lng);
+      if ((!Number.isFinite(latNum) || !Number.isFinite(lngNum)) && cliente.linkUbicacion) {
+        const extraidas = extraerCoordenadasDeLink(cliente.linkUbicacion);
+        if (extraidas) {
+          latNum = extraidas.lat;
+          lngNum = extraidas.lng;
+        }
+      }
+      if (Number.isFinite(latNum) && Number.isFinite(lngNum) && Math.abs(latNum) <= 90 && Math.abs(lngNum) <= 180) {
+        return { lat: latNum, lng: lngNum };
+      }
+      return null;
+    }
+
+    function actualizarPanelRutaParaBodega(clienteId) {
+      const cli = estadoApp.clientes.find((c) => c.id === clienteId);
+      const panel = document.getElementById('panelRutaBodega');
+      const tituloEl = document.getElementById('tituloRutaActiva');
+      const detalleEl = document.getElementById('detalleRutaActiva');
+      const linkGmapsEl = document.getElementById('btnRutaGoogleMapsPanel');
+      if (!cli || !panel) return;
+
+      const coords = obtenerCoordenadasClienteValidas(cli);
+      if (!coords) {
+        mostrarToast('Esta bodega aún no tiene coordenadas marcadas en el mapa.', 'info');
+        return;
+      }
+
+      bodegaRutaSeleccionadaId = cli.id;
+      const selBodega = document.getElementById('selectBodegaMarcarMapa');
+      if (selBodega) selBodega.value = cli.id;
+
+      panel.classList.remove('hidden');
+      if (tituloEl) tituloEl.textContent = `Destino: ${cli.nombre} (${cli.zona || 'General'})`;
+
+      if (linkGmapsEl) {
+        const origenParam = ubicacionUsuarioActual
+          ? `&origin=${encodeURIComponent(ubicacionUsuarioActual.lat + ',' + ubicacionUsuarioActual.lng)}`
+          : '';
+        linkGmapsEl.href = `https://www.google.com/maps/dir/?api=1${origenParam}&destination=${encodeURIComponent(coords.lat + ',' + coords.lng)}&travelmode=driving`;
+      }
+
+      if (detalleEl) {
+        if (ubicacionUsuarioActual) {
+          const distKm = calcularDistanciaKm(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, coords.lat, coords.lng);
+          const distTxt = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(2)} km`;
+          detalleEl.textContent = `Distancia en línea recta desde tu ubicación: ${distTxt}. Toca "Ruta en la app" para trazar el recorrido.`;
+        } else {
+          detalleEl.textContent = `Coordenadas: ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}. Usa "Ubicarme" para calcular distancia y trazar ruta en la app.`;
+        }
+      }
+    }
+
+    async function trazarRutaEnLaApp(centrarVista = true) {
+      if (!bodegaRutaSeleccionadaId) return;
+      const cli = estadoApp.clientes.find((c) => c.id === bodegaRutaSeleccionadaId);
+      if (!cli) return;
+      const coordsDest = obtenerCoordenadasClienteValidas(cli);
+      if (!coordsDest) return;
+
+      const map = asegurarMapaLeaflet();
+      if (!map || typeof L === 'undefined') return;
+
+      const dibujarLinea = (origenLatLng) => {
+        if (!capaRutaLeaflet) {
+          capaRutaLeaflet = L.layerGroup().addTo(map);
+        }
+        capaRutaLeaflet.clearLayers();
+
+        const destinoLatLng = [coordsDest.lat, coordsDest.lng];
+        const puntos = origenLatLng ? [origenLatLng, destinoLatLng] : [destinoLatLng];
+
+        if (origenLatLng) {
+          L.polyline(puntos, {
+            color: '#1F6347',
+            weight: 5,
+            opacity: 0.88,
+            dashArray: '8, 8'
+          }).addTo(capaRutaLeaflet);
+
+          const distKm = calcularDistanciaKm(origenLatLng[0], origenLatLng[1], destinoLatLng[0], destinoLatLng[1]);
+          const distTxt = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(2)} km`;
+          const minsEstimados = Math.max(1, Math.round((distKm / 28) * 60));
+
+          const detalleEl = document.getElementById('detalleRutaActiva');
+          if (detalleEl) {
+            detalleEl.textContent = `Ruta trazada en la app · Distancia: ${distTxt} (~${minsEstimados} min en moto/carro).`;
+          }
+
+          if (centrarVista) {
+            const bounds = L.latLngBounds([origenLatLng, destinoLatLng]);
+            map.fitBounds(bounds, { padding: [45, 45], maxZoom: 17 });
+          }
+        } else if (centrarVista) {
+          map.setView(destinoLatLng, 16, { animate: true });
+        }
+      };
+
+      if (ubicacionUsuarioActual) {
+        dibujarLinea([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng]);
+        return;
+      }
+
+      if (!navigator.geolocation) {
+        dibujarLinea(null);
+        mostrarToast('Mostrando ubicación de la bodega en el mapa.', 'info');
+        return;
+      }
+
+      mostrarToast('Obteniendo tu ubicación para trazar la ruta en la app...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          ubicacionUsuarioActual = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+          renderUbicacionUsuarioEnMapa(ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng, false);
+          dibujarLinea([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng]);
+        },
+        () => {
+          dibujarLinea(null);
+          mostrarToast('No se pudo obtener tu GPS; centrado en la bodega seleccionada.', 'info');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    function renderUbicacionUsuarioEnMapa(lat, lng, centrar = true) {
+      const map = asegurarMapaLeaflet();
+      if (!map || typeof L === 'undefined') return;
+
+      ubicacionUsuarioActual = { lat, lng };
+      if (marcadorUsuarioLeaflet) {
+        marcadorUsuarioLeaflet.setLatLng([lat, lng]);
+      } else {
+        marcadorUsuarioLeaflet = L.circleMarker([lat, lng], {
+          radius: 9,
+          fillColor: '#2563EB',
+          color: '#FFFFFF',
+          weight: 3,
+          opacity: 1,
+          fillOpacity: 0.95
+        }).addTo(map).bindPopup('<strong>Tu ubicación actual</strong>');
+      }
+
+      if (centrar) {
+        map._evitarFitBoundsTrasMarcar = true;
+        map.setView([lat, lng], Math.max(map.getZoom() || 15, 16), { animate: true });
+      }
+    }
+
+    function centrarMapaEnMiUbicacion() {
+      if (!navigator.geolocation) {
+        mostrarToast('Tu dispositivo no soporta GPS.', 'error');
+        return;
+      }
+      mostrarToast('Buscando tu ubicación en el mapa...', 'info');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          renderUbicacionUsuarioEnMapa(pos.coords.latitude, pos.coords.longitude, true);
+          if (bodegaRutaSeleccionadaId) {
+            actualizarPanelRutaParaBodega(bodegaRutaSeleccionadaId);
+          }
+          mostrarToast('Mapa centrado en tu ubicación actual.', 'exito');
+        },
+        () => {
+          mostrarToast('No se pudo obtener tu ubicación GPS.', 'error');
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    }
+
+    async function buscarCalleEnMapa() {
+      const inp = document.getElementById('buscarCalleMapa');
+      const consultaRaw = (inp?.value || '').trim();
+      if (!consultaRaw) {
+        mostrarToast('Escribe el nombre de una calle, sector o ciudad para buscar.', 'info');
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        mostrarToast('Sin conexión a internet para buscar calles. Haz zoom manualmente en el mapa.', 'info');
+        return;
+      }
+
+      const map = asegurarMapaLeaflet();
+      if (!map) return;
+
+      const textoBusqueda = consultaRaw.toLowerCase().includes('venezuela')
+        ? consultaRaw
+        : `${consultaRaw}, Aragua, Venezuela`;
+
+      mostrarToast(`Buscando "${consultaRaw}"...`, 'info');
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(textoBusqueda)}`;
+        const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
+        if (!resp.ok) throw new Error('Error de búsqueda');
+        const datos = await resp.json();
+        if (Array.isArray(datos) && datos.length > 0) {
+          const lat = parseFloat(datos[0].lat);
+          const lng = parseFloat(datos[0].lon);
+          if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            map._evitarFitBoundsTrasMarcar = true;
+            map.setView([lat, lng], 17, { animate: true });
+            mostrarToast(`Ubicado en: ${datos[0].display_name || consultaRaw}`, 'exito');
+            return;
+          }
+        }
+        mostrarToast('No se encontró esa calle. Prueba agregando la ciudad o sector.', 'info');
+      } catch (e) {
+        mostrarToast('No se pudo completar la búsqueda de calle en este momento.', 'error');
+      }
+    }
+
+    function renderUbicacionesUsuariosEnMapa() {
+      if (!mapaLeafletInstance || typeof L === 'undefined') return;
+      if (!capaUsuariosLeaflet) {
+        capaUsuariosLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+      }
+      capaUsuariosLeaflet.clearLayers();
+
+      const ubMap = estadoApp.ubicacionesUsuarios || {};
+      const actualKey = (usuarioActual?.email || 'Modo Local').toLowerCase();
+
+      Object.entries(ubMap).forEach(([clave, info]) => {
+        if (!info) return;
+        const latU = parseFloat(info.lat);
+        const lngU = parseFloat(info.lng);
+        if (!Number.isFinite(latU) || !Number.isFinite(lngU)) return;
+        const esActual = clave.toLowerCase() === actualKey;
+
+        L.marker([latU, lngU], {
+          icon: crearIconoPinUsuario(esActual)
+        })
+          .addTo(capaUsuariosLeaflet)
+          .bindPopup(`
+            <div style="font-size:12px;line-height:1.35;">
+              <strong>${escaparHTML(info.usuario || clave)}${esActual ? ' (Tú)' : ''}</strong><br/>
+              <span style="color:#633A29;">Ubicación exacta: ${latU.toFixed(6)}, ${lngU.toFixed(6)}</span><br/>
+              <span style="font-size:10px;color:#824E38;">${escaparHTML(info.actualizadoEn || '')}</span>
+            </div>
+          `);
+      });
+    }
+
     function renderMapaYListaGPS() {
       poblarSelectoresZona();
       poblarSelectorBodegasMapa();
-      actualizarTextoModoMarcarMapa();
+      actualizarUIModoMarcarMapa();
 
       const zonaSel = document.getElementById('filtroZonaMapa')?.value || 'TODAS';
       const listaGPS = document.getElementById('listaPuntosGPS');
       const contadorEl = document.getElementById('contadorGPSMapa');
 
-      const clientesFiltrados = estadoApp.clientes.filter((c) => {
+      const bodegasFiltradas = estadoApp.clientes.filter((c) => {
         if (zonaSel !== 'TODAS' && (c.zona || 'General') !== zonaSel) return false;
         return true;
       });
 
-      const conCoords = clientesFiltrados.filter((c) => Number.isFinite(c.lat) && Number.isFinite(c.lng));
+      const conCoords = bodegasFiltradas
+        .map((c) => {
+          const coords = obtenerCoordenadasClienteValidas(c);
+          return coords ? { cliente: c, lat: coords.lat, lng: coords.lng } : null;
+        })
+        .filter(Boolean);
+
       if (contadorEl) {
-        contadorEl.textContent = `${conCoords.length} de ${clientesFiltrados.length} ${clientesFiltrados.length === 1 ? 'bodega con ubicación' : 'bodegas con ubicación'}`;
+        contadorEl.textContent = `${conCoords.length} de ${bodegasFiltradas.length} ${bodegasFiltradas.length === 1 ? 'bodega' : 'bodegas'} con ubicación`;
       }
 
-      const mapa = inicializarMapaLeafletSiExiste();
-      if (mapa && capaMarcadoresLeaflet && typeof L !== 'undefined') {
-        capaMarcadoresLeaflet.clearLayers();
-        const bounds = [];
-
-        conCoords.forEach((c) => {
-          const res = calcularResumenCliente(c);
-          const tieneDeuda = res.deudaPendiente > 0.005;
-
-          const marker = L.marker([c.lat, c.lng], {
-            icon: crearIconoPinBodega(tieneDeuda)
-          });
-
-          const cliIdEsc = escaparHTML(c.id);
-          marker.bindPopup(`
-            <div style="min-width:195px;font-size:12px;line-height:1.4;">
-              <div style="font-weight:800;color:#2E1A12;font-size:13px;">${escaparHTML(c.nombre)}</div>
-              <div style="color:#633A29;font-size:11px;">Zona: ${escaparHTML(c.zona || 'General')}</div>
-              <div style="margin-top:4px;font-weight:800;color:${tieneDeuda ? '#9E3E26' : '#1F6347'};">
-                ${tieneDeuda ? 'Debe: ' + formatearMoneda(res.deudaPendiente) : 'Debe: $0.00 (Al día)'}
-              </div>
-              <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;">
-                <button type="button" onclick="window.__laColmenaRutaDesdePin('${cliIdEsc}')" style="width:100%;padding:6px 8px;border-radius:10px;background:#287D5A;color:#FFFFFF;font-weight:800;font-size:11px;cursor:pointer;border:none;">
-                  Marcar ruta desde mi ubicación
-                </button>
-                <button type="button" onclick="window.__laColmenaEliminarPin('${cliIdEsc}')" style="width:100%;padding:6px 8px;border-radius:10px;background:#FCECE8;color:#9E3E26;font-weight:800;font-size:11px;cursor:pointer;border:1px solid rgba(158,62,38,0.35);">
-                  🗑 Eliminar ubicación
-                </button>
-              </div>
+      if (listaGPS) {
+        if (bodegasFiltradas.length === 0) {
+          listaGPS.innerHTML = `
+            <div class="sm:col-span-2 bg-crema-50 rounded-3xl p-6 border border-tierra-200 text-center text-xs text-tierra-600">
+              No hay bodegas registradas todavía para mostrar en el mapa.
             </div>
-          `);
+          `;
+        } else {
+          listaGPS.innerHTML = bodegasFiltradas.map((c) => {
+            const res = calcularResumenCliente(c);
+            const coords = obtenerCoordenadasClienteValidas(c);
+            const linkGuardado = obtenerLinkUbicacionCliente(c);
+            const urlMaps = linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((c.direccion || c.nombre) + ' ' + (c.zona || ''))}`;
+            const estaSeleccionadaParaMarcar = (document.getElementById('selectBodegaMarcarMapa')?.value || '') === c.id;
 
-          marker.addTo(capaMarcadoresLeaflet);
-          bounds.push([c.lat, c.lng]);
+            return `
+              <div class="bg-crema-50 rounded-3xl p-4 border ${estaSeleccionadaParaMarcar ? 'border-terracota-600' : 'border-tierra-200'} shadow-2xs flex flex-col justify-between gap-3">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(c.nombre)}</span>
+                    <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold ${res.deudaPendiente > 0
+                      ? 'bg-terracota-100 text-terracota-700'
+                      : 'bg-salvia-100 text-salvia-700'}">
+                      ${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
+                    </span>
+                  </div>
+                  <div class="text-xs text-tierra-600">${escaparHTML(c.zona || 'General')}${c.direccion ? ' · ' + escaparHTML(c.direccion) : ''}</div>
+                  <div class="text-[11px] font-semibold ${coords ? 'text-salvia-700' : 'text-terracota-700'}">
+                    ${coords ? `Marcada en mapa (${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)})` : 'Sin marca en el mapa aún — selecciónala arriba y toca el mapa'}
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    data-action="seleccionar-bodega-mapa"
+                    data-cliente-id="${escaparHTML(c.id)}"
+                    class="px-3 py-2 rounded-2xl ${estaSeleccionadaParaMarcar ? 'bg-terracota-600 text-white' : 'bg-miel-100 text-miel-600'} text-xs font-extrabold transition cursor-pointer"
+                  >
+                    ${estaSeleccionadaParaMarcar ? 'Marcando esta' : 'Elegir para marcar'}
+                  </button>
+                  ${coords ? `
+                    <button
+                      type="button"
+                      data-action="ver-ruta-bodega"
+                      data-cliente-id="${escaparHTML(c.id)}"
+                      class="px-3 py-2 rounded-2xl bg-salvia-600 hover:bg-salvia-700 text-white text-xs font-extrabold transition cursor-pointer"
+                    >
+                      Ver ruta
+                    </button>
+                    <button
+                      type="button"
+                      data-action="quitar-marca-mapa-bodega"
+                      data-cliente-id="${escaparHTML(c.id)}"
+                      class="px-3 py-2 rounded-2xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold transition cursor-pointer"
+                    >
+                      Quitar marca
+                    </button>
+                  ` : ''}
+                  <a
+                    href="${escaparHTML(urlMaps)}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="flex-1 py-2 px-3 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold text-center transition"
+                  >
+                    Abrir en Google Maps
+                  </a>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      const map = asegurarMapaLeaflet();
+      if (!map || !capaMarcadoresLeaflet || typeof L === 'undefined') return;
+
+      capaMarcadoresLeaflet.clearLayers();
+      renderUbicacionesUsuariosEnMapa();
+
+      const bounds = [];
+      conCoords.forEach(({ cliente: c, lat, lng }) => {
+        const res = calcularResumenCliente(c);
+        const linkGuardado = obtenerLinkUbicacionCliente(c);
+        const urlMaps = linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat + ',' + lng)}`;
+        const marker = L.marker([lat, lng], {
+          icon: crearIconoPinBodega(res.deudaPendiente > 0.005)
+        }).addTo(capaMarcadoresLeaflet);
+
+        marker.bindPopup(`
+          <div style="font-size:12px;line-height:1.4;">
+            <strong>${escaparHTML(c.nombre)}</strong><br/>
+            <span>Zona: ${escaparHTML(c.zona || 'General')}</span><br/>
+            <span>Estado: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong></span><br/>
+            <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
+              <a href="${escaparHTML(urlMaps)}" target="_blank" rel="noopener noreferrer" style="color:#1F6347;font-weight:700;text-decoration:underline;">Google Maps</a>
+            </div>
+          </div>
+        `);
+
+        marker.on('click', () => {
+          const selBodega = document.getElementById('selectBodegaMarcarMapa');
+          if (selBodega) selBodega.value = c.id;
+          actualizarPanelRutaParaBodega(c.id);
         });
 
-        renderUbicacionesUsuariosEnMapa();
+        bounds.push([lat, lng]);
+      });
 
-        if (bodegaRutaSeleccionadaId) {
-          trazarRutaEnLaApp(false);
-        } else if (bounds.length > 0 && !mapa._evitarFitBoundsTrasMarcar) {
-          mapa.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
-        }
-        if (mapa) mapa._evitarFitBoundsTrasMarcar = false;
+      if (map._evitarFitBoundsTrasMarcar) {
+        map._evitarFitBoundsTrasMarcar = false;
+      } else if (bounds.length === 1) {
+        map.setView(bounds[0], 16);
+      } else if (bounds.length > 1) {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
       }
-
-      if (!listaGPS) return;
-
-      if (clientesFiltrados.length === 0) {
-        listaGPS.innerHTML = `
-          <div class="sm:col-span-2 bg-crema-50 rounded-3xl p-6 border border-tierra-200 text-center text-xs text-tierra-600">
-            No hay bodegas registradas en esta zona para mostrar en el mapa.
-          </div>
-        `;
-        return;
-      }
-
-      listaGPS.innerHTML = clientesFiltrados.map((c) => {
-        const res = calcularResumenCliente(c);
-        const tieneCoords = Number.isFinite(c.lat) && Number.isFinite(c.lng);
-        const linkGuardado = obtenerLinkUbicacionCliente(c);
-        const urlMaps = linkGuardado || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((c.direccion || c.nombre) + ' ' + (c.zona || ''))}`;
-
-        return `
-          <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs flex flex-col justify-between gap-3">
-            <div class="space-y-1">
-              <div class="flex items-center justify-between gap-2">
-                <div class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(c.nombre)}</div>
-                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shrink-0 ${res.deudaPendiente > 0.005
-                  ? 'bg-terracota-100 text-terracota-700'
-                  : 'bg-salvia-100 text-salvia-700'}">
-                  ${res.deudaPendiente > 0.005 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}
-                </span>
-              </div>
-              <div class="text-xs text-tierra-600">${escaparHTML(c.zona || 'General')}${c.direccion ? ' · ' + escaparHTML(c.direccion) : ''}</div>
-              <div class="text-[11px] text-tierra-600">
-                ${tieneCoords
-                  ? `Ubicación marcada: ${Number(c.lat).toFixed(5)}, ${Number(c.lng).toFixed(5)}`
-                  : 'Sin ubicación marcada aún (selecciónala arriba y toca el mapa)'}
-              </div>
-            </div>
-
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                data-action="seleccionar-bodega-mapa"
-                data-cliente-id="${escaparHTML(c.id)}"
-                class="flex-1 py-2 px-3 rounded-2xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold transition cursor-pointer"
-              >
-                ${tieneCoords ? 'Marcar / Ruta' : 'Marcar aquí'}
-              </button>
-              <a
-                href="${escaparHTML(urlMaps)}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="flex-1 py-2 px-3 rounded-2xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-xs font-bold text-center transition"
-              >
-                Google Maps
-              </a>
-            </div>
-          </div>
-        `;
-      }).join('');
     }
 
     function renderProductosCatalogo() {
       const lista = document.getElementById('listaProductosCatalogo');
       if (!lista) return;
 
-      if (estadoApp.productos.length === 0) {
+      if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
         lista.innerHTML = `
           <div class="sm:col-span-2 lg:col-span-3 bg-crema-50 rounded-3xl p-6 border border-tierra-200 text-center text-xs text-tierra-600">
-            Aún no has agregado productos. Usa el formulario de arriba para crear tu catálogo desde cero.
+            No hay productos registrados en el catálogo. Usa el formulario de arriba para agregar los tuyos.
           </div>
         `;
         return;
@@ -6056,7 +5906,7 @@
               type="button"
               data-action="editar-producto"
               data-producto-id="${escaparHTML(p.id)}"
-              class="px-3 py-1.5 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold cursor-pointer"
+              class="px-3 py-2 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold cursor-pointer"
             >
               Editar
             </button>
@@ -6064,7 +5914,7 @@
               type="button"
               data-action="eliminar-producto"
               data-producto-id="${escaparHTML(p.id)}"
-              class="px-3 py-1.5 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold cursor-pointer"
+              class="px-3 py-2 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold cursor-pointer"
             >
               Borrar
             </button>
@@ -6073,38 +5923,7 @@
       `).join('');
     }
 
-    async function guardarProducto() {
-      const idEdit = (document.getElementById('productoEditId')?.value || '').trim();
-      const nombre = (document.getElementById('prodNombre')?.value || '').trim();
-      const precio = Math.max(0, Number(document.getElementById('prodPrecio')?.value) || 0);
-
-      if (!nombre) {
-        mostrarToast('Escribe el nombre del producto.', 'error');
-        return;
-      }
-
-      if (idEdit) {
-        const idx = estadoApp.productos.findIndex((p) => p.id === idEdit);
-        if (idx !== -1) {
-          estadoApp.productos[idx] = { ...estadoApp.productos[idx], nombre, precio };
-        }
-        cancelarEdicionProducto();
-        await persistirCambios('Producto actualizado.');
-      } else {
-        estadoApp.productos.push({
-          id: generarId('prod'),
-          nombre,
-          precio
-        });
-        const nomEl = document.getElementById('prodNombre');
-        const preEl = document.getElementById('prodPrecio');
-        if (nomEl) nomEl.value = '';
-        if (preEl) preEl.value = '';
-        await persistirCambios('Producto agregado al catálogo.');
-      }
-    }
-
-    function editarProducto(prodId) {
+    function prepararEdicionProducto(prodId) {
       const prod = estadoApp.productos.find((p) => p.id === prodId);
       if (!prod) return;
       const idEl = document.getElementById('productoEditId');
@@ -6114,8 +5933,8 @@
       const btnCan = document.getElementById('btnCancelarEdicionProd');
 
       if (idEl) idEl.value = prod.id;
-      if (nomEl) nomEl.value = prod.nombre;
-      if (preEl) preEl.value = prod.precio;
+      if (nomEl) nomEl.value = prod.nombre || '';
+      if (preEl) preEl.value = Number(prod.precio) || 0;
       if (titEl) titEl.textContent = 'Editar Producto';
       if (btnCan) btnCan.classList.remove('hidden');
     }
@@ -6134,7 +5953,36 @@
       if (btnCan) btnCan.classList.add('hidden');
     }
 
-    async function eliminarProducto(prodId) {
+    async function guardarProductoCatalogo() {
+      const idEdit = (document.getElementById('productoEditId')?.value || '').trim();
+      const nombre = (document.getElementById('prodNombre')?.value || '').trim();
+      const precio = Math.max(0, parseFloat(document.getElementById('prodPrecio')?.value) || 0);
+
+      if (!nombre) {
+        mostrarToast('Escribe el nombre del producto.', 'error');
+        return;
+      }
+
+      if (idEdit) {
+        const idx = estadoApp.productos.findIndex((p) => p.id === idEdit);
+        if (idx !== -1) {
+          estadoApp.productos[idx] = { ...estadoApp.productos[idx], nombre, precio };
+          cancelarEdicionProducto();
+          await persistirCambios('Producto actualizado.');
+        }
+      } else {
+        estadoApp.productos.push({
+          id: generarId('prod'),
+          nombre,
+          precio
+        });
+        cancelarEdicionProducto();
+        await persistirCambios('Producto agregado al catálogo.');
+      }
+    }
+
+    async function eliminarProductoCatalogo(prodId) {
+      if (!prodId) return;
       estadoApp.productos = estadoApp.productos.filter((p) => p.id !== prodId);
       await persistirCambios('Producto eliminado del catálogo.');
     }
@@ -6142,26 +5990,30 @@
     function renderRutasCatalogo() {
       const lista = document.getElementById('listaRutasCatalogo');
       poblarSelectRutaFormularioCliente();
+      renderUbicacionesUsuariosEnRutas();
       if (!lista) return;
 
       const rutas = Array.isArray(estadoApp.rutas) ? estadoApp.rutas : [];
       if (rutas.length === 0) {
         lista.innerHTML = `
           <div class="sm:col-span-2 lg:col-span-3 bg-crema-50 rounded-3xl p-6 border border-tierra-200 text-center text-xs text-tierra-600">
-            Aún no has registrado rutas de reparto. Crea tu primera ruta arriba para seleccionarla al registrar bodegas.
+            No hay rutas registradas todavía. Crea tus rutas aquí para elegirlas al registrar bodegas.
           </div>
         `;
         return;
       }
 
       lista.innerHTML = rutas.map((r) => {
-        const cantBodegas = estadoApp.clientes.filter((c) => (c.zona || '').trim().toLowerCase() === r.nombre.trim().toLowerCase()).length;
+        const cantidadBodegas = estadoApp.clientes.filter(
+          (c) => String(c.zona || '').trim().toLowerCase() === String(r.nombre || '').trim().toLowerCase()
+        ).length;
+
         return `
           <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs flex items-center justify-between gap-3">
             <div class="min-w-0">
               <div class="font-extrabold text-sm text-tierra-900 truncate">${escaparHTML(r.nombre)}</div>
-              <div class="text-xs text-tierra-600 truncate mt-0.5">
-                ${r.descripcion ? escaparHTML(r.descripcion) + ' · ' : ''}${cantBodegas} ${cantBodegas === 1 ? 'bodega' : 'bodegas'}
+              <div class="text-xs text-tierra-600 mt-0.5 truncate">
+                ${r.descripcion ? escaparHTML(r.descripcion) + ' · ' : ''}${cantidadBodegas} ${cantidadBodegas === 1 ? 'bodega' : 'bodegas'}
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
@@ -6169,7 +6021,7 @@
                 type="button"
                 data-action="editar-ruta"
                 data-ruta-id="${escaparHTML(r.id)}"
-                class="px-3 py-1.5 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold cursor-pointer"
+                class="px-3 py-2 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-xs font-extrabold cursor-pointer"
               >
                 Editar
               </button>
@@ -6177,7 +6029,7 @@
                 type="button"
                 data-action="eliminar-ruta"
                 data-ruta-id="${escaparHTML(r.id)}"
-                class="px-3 py-1.5 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold cursor-pointer"
+                class="px-3 py-2 rounded-xl bg-terracota-100 hover:bg-terracota-600 hover:text-white text-terracota-700 text-xs font-extrabold cursor-pointer"
               >
                 Borrar
               </button>
@@ -6187,52 +6039,7 @@
       }).join('');
     }
 
-    async function guardarRuta() {
-      const idEdit = (document.getElementById('rutaEditId')?.value || '').trim();
-      const nombre = (document.getElementById('rutaNombre')?.value || '').trim();
-      const descripcion = (document.getElementById('rutaDescripcion')?.value || '').trim();
-
-      if (!nombre) {
-        mostrarToast('Escribe el nombre de la ruta.', 'error');
-        return;
-      }
-
-      if (!Array.isArray(estadoApp.rutas)) estadoApp.rutas = [];
-
-      const duplicada = estadoApp.rutas.some((r) => r.id !== idEdit && r.nombre.trim().toLowerCase() === nombre.toLowerCase());
-      if (duplicada) {
-        mostrarToast('Ya existe una ruta con ese nombre.', 'error');
-        return;
-      }
-
-      if (idEdit) {
-        const idx = estadoApp.rutas.findIndex((r) => r.id === idEdit);
-        if (idx !== -1) {
-          const nombreAnterior = estadoApp.rutas[idx].nombre;
-          estadoApp.rutas[idx] = { ...estadoApp.rutas[idx], nombre, descripcion };
-          estadoApp.clientes.forEach((c) => {
-            if ((c.zona || '').trim().toLowerCase() === nombreAnterior.trim().toLowerCase()) {
-              c.zona = nombre;
-            }
-          });
-        }
-        cancelarEdicionRuta();
-        await persistirCambios('Ruta actualizada.');
-      } else {
-        estadoApp.rutas.push({
-          id: generarId('ruta'),
-          nombre,
-          descripcion
-        });
-        const nomEl = document.getElementById('rutaNombre');
-        const descEl = document.getElementById('rutaDescripcion');
-        if (nomEl) nomEl.value = '';
-        if (descEl) descEl.value = '';
-        await persistirCambios('Ruta guardada.');
-      }
-    }
-
-    function editarRuta(rutaId) {
+    function prepararEdicionRuta(rutaId) {
       const ruta = (estadoApp.rutas || []).find((r) => r.id === rutaId);
       if (!ruta) return;
       const idEl = document.getElementById('rutaEditId');
@@ -6242,7 +6049,7 @@
       const btnCan = document.getElementById('btnCancelarEdicionRuta');
 
       if (idEl) idEl.value = ruta.id;
-      if (nomEl) nomEl.value = ruta.nombre;
+      if (nomEl) nomEl.value = ruta.nombre || '';
       if (descEl) descEl.value = ruta.descripcion || '';
       if (titEl) titEl.textContent = 'Editar Ruta';
       if (btnCan) btnCan.classList.remove('hidden');
@@ -6262,12 +6069,59 @@
       if (btnCan) btnCan.classList.add('hidden');
     }
 
-    async function eliminarRuta(rutaId) {
+    async function guardarRutaCatalogo() {
+      const idEdit = (document.getElementById('rutaEditId')?.value || '').trim();
+      const nombre = (document.getElementById('rutaNombre')?.value || '').trim();
+      const descripcion = (document.getElementById('rutaDescripcion')?.value || '').trim();
+
+      if (!nombre) {
+        mostrarToast('Escribe el nombre de la ruta.', 'error');
+        return;
+      }
+
+      if (!Array.isArray(estadoApp.rutas)) {
+        estadoApp.rutas = [];
+      }
+
+      const duplicada = estadoApp.rutas.some(
+        (r) => r.id !== idEdit && String(r.nombre || '').trim().toLowerCase() === nombre.toLowerCase()
+      );
+      if (duplicada) {
+        mostrarToast('Ya existe una ruta con ese nombre.', 'error');
+        return;
+      }
+
+      if (idEdit) {
+        const idx = estadoApp.rutas.findIndex((r) => r.id === idEdit);
+        if (idx !== -1) {
+          const nombreAnterior = estadoApp.rutas[idx].nombre;
+          estadoApp.rutas[idx] = { ...estadoApp.rutas[idx], nombre, descripcion };
+          estadoApp.clientes.forEach((c) => {
+            if (String(c.zona || '').trim().toLowerCase() === String(nombreAnterior || '').trim().toLowerCase()) {
+              c.zona = nombre;
+            }
+          });
+          cancelarEdicionRuta();
+          await persistirCambios('Ruta actualizada.');
+        }
+      } else {
+        estadoApp.rutas.push({
+          id: generarId('ruta'),
+          nombre,
+          descripcion
+        });
+        cancelarEdicionRuta();
+        await persistirCambios('Ruta registrada.');
+      }
+    }
+
+    async function eliminarRutaCatalogo(rutaId) {
+      if (!rutaId) return;
       estadoApp.rutas = (estadoApp.rutas || []).filter((r) => r.id !== rutaId);
       await persistirCambios('Ruta eliminada.');
     }
 
-    function renderHistorialModificaciones() {
+    function renderHistorialCentralizado() {
       depurarHistorialAntiguo7Dias(true);
       const cont = document.getElementById('contenedorHistorialModificaciones');
       if (!cont) return;
@@ -6277,10 +6131,10 @@
         if (Array.isArray(c.bitacora) && c.bitacora.length > 0) {
           c.bitacora.forEach((b) => {
             eventos.push({
-              fecha: b.fecha || c.actualizadoEn || '',
-              usuario: b.usuario || c.actualizadoPor || 'Modo Local',
-              clienteNombre: c.nombre,
-              clienteZona: c.zona || 'General',
+              fecha: b.fecha || c.actualizadoEn || c.creadoEn || '',
+              usuario: b.usuario || c.actualizadoPor || c.creadoPor || 'Modo Local',
+              cliente: c.nombre,
+              zona: c.zona || 'General',
               detalle: b.detalle || 'Actualización'
             });
           });
@@ -6288,9 +6142,9 @@
           eventos.push({
             fecha: c.actualizadoEn || c.creadoEn || '',
             usuario: c.actualizadoPor || c.creadoPor || 'Modo Local',
-            clienteNombre: c.nombre,
-            clienteZona: c.zona || 'General',
-            detalle: 'Bodega registrada'
+            cliente: c.nombre,
+            zona: c.zona || 'General',
+            detalle: 'Registro de bodega'
           });
         }
       });
@@ -6300,59 +6154,26 @@
       if (eventos.length === 0) {
         cont.innerHTML = `
           <div class="bg-crema-50 rounded-3xl p-6 border border-tierra-200 text-center text-xs text-tierra-600">
-            Aún no hay modificaciones registradas. Cada cambio en bodegas, estados de pago o ventas aparecerá aquí con el usuario y la fecha.
+            Aún no hay modificaciones registradas en el historial.
           </div>
         `;
         return;
       }
 
-      cont.innerHTML = eventos.map((ev) => `
-        <div class="bg-crema-50 rounded-2xl p-3.5 sm:p-4 border border-tierra-200 shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <div class="space-y-0.5 min-w-0">
-            <div class="text-xs sm:text-sm font-extrabold text-tierra-900">
-              ${escaparHTML(ev.clienteNombre)} <span class="text-tierra-600 font-semibold">(${escaparHTML(ev.clienteZona)})</span>
+      cont.innerHTML = eventos.slice(0, 80).map((ev) => `
+        <div class="bg-crema-50 rounded-2xl p-3.5 border border-tierra-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
+          <div class="space-y-0.5">
+            <div class="font-extrabold text-tierra-900">
+              ${escaparHTML(ev.usuario)} <span class="font-normal text-tierra-600">en</span> ${escaparHTML(ev.cliente)}
+              <span class="text-tierra-600 font-semibold">(${escaparHTML(ev.zona)})</span>
             </div>
-            <div class="text-xs text-tierra-800">
-              ${escaparHTML(ev.detalle)}
-            </div>
+            <div class="text-tierra-700">${escaparHTML(ev.detalle)}</div>
           </div>
-          <div class="text-[11px] text-tierra-600 sm:text-right shrink-0">
-            <div class="font-bold text-tierra-800">${escaparHTML(ev.usuario)}</div>
-            <div>${escaparHTML(ev.fecha)}</div>
+          <div class="text-[11px] font-semibold text-tierra-600 shrink-0">
+            ${escaparHTML(ev.fecha)}
           </div>
         </div>
       `).join('');
-    }
-
-    function construirMensajeCobroWhatsApp(cliente) {
-      const pendientes = [];
-      let totalPendiente = 0;
-
-      (cliente.ventas || []).forEach((v) => {
-        (v.items || []).forEach((it) => {
-          if (it.estado !== 'PAGADO') {
-            const sub = (Number(it.cantidad) || 0) * (Number(it.precioUnitario) || 0);
-            totalPendiente += sub;
-            pendientes.push(`• ${it.nombre} ×${it.cantidad} (${formatearMoneda(sub)}) — ${v.fecha}`);
-          }
-        });
-      });
-
-      const saludo = cliente.encargado ? `Hola ${cliente.encargado}, ` : 'Hola, ';
-      const detalleItems = pendientes.length > 0
-        ? pendientes.join('\n')
-        : '• Sin ítems pendientes registrados.';
-
-      return [
-        `${saludo}le saludamos de *La Colmena* (${cliente.nombre}).`,
-        '',
-        'Detalle pendiente:',
-        detalleItems,
-        '',
-        `*Saldo pendiente: ${formatearMoneda(totalPendiente)}*`,
-        '',
-        'Puede reportar su pago o realizar *Pago Móvil* y enviarnos el comprobante por este chat. ¡Muchas gracias!'
-      ].join('\n');
     }
 
     function abrirModalWhatsApp(clienteId) {
@@ -6360,7 +6181,38 @@
       if (!cli) return;
 
       clienteModalWAId = cli.id;
-      const mensaje = construirMensajeCobroWhatsApp(cli);
+      const res = calcularResumenCliente(cli);
+
+      const pendientesDetalle = [];
+      (cli.ventas || []).forEach((v) => {
+        (v.items || []).forEach((it) => {
+          if (it.estado !== 'PAGADO') {
+            pendientesDetalle.push(`• ${it.nombre} ×${it.cantidad} (${formatearMoneda(it.cantidad * it.precioUnitario)})`);
+          }
+        });
+      });
+
+      const detalleTexto = pendientesDetalle.length > 0
+        ? pendientesDetalle.join('\n')
+        : '• Cuenta al día / Sin ítems pendientes';
+
+      const mensaje = [
+        `Hola ${cli.encargado || cli.nombre}, le saludamos de *La Colmena*.`,
+        `Bodega: *${cli.nombre}* (${cli.zona || 'Ruta'})`,
+        `Saldo pendiente por cobrar: *${formatearMoneda(res.deudaPendiente)}*`,
+        ``,
+        `Detalle de ítems:`,
+        detalleTexto,
+        ``,
+        `Datos para Pago Móvil / Transferencia:`,
+        `Banco: [Indicar banco]`,
+        `Teléfono: [Indicar teléfono]`,
+        `Cédula / RIF: [Indicar documento]`,
+        `Titular: La Colmena`,
+        ``,
+        `¡Muchas gracias por su compra!`
+      ].join('\n');
+
       const txtEl = document.getElementById('textoMensajeWhatsApp');
       const linkEl = document.getElementById('btnEnlaceWhatsAppDirecto');
       const modal = document.getElementById('modalWhatsApp');
@@ -6368,11 +6220,10 @@
       if (txtEl) txtEl.value = mensaje;
 
       const telefonoLimpio = String(cli.telefono || '').replace(/\D+/g, '');
-      const textoCodificado = encodeURIComponent(mensaje);
       if (linkEl) {
         linkEl.href = telefonoLimpio
-          ? `https://wa.me/${telefonoLimpio}?text=${textoCodificado}`
-          : `https://wa.me/?text=${textoCodificado}`;
+          ? `https://wa.me/${telefonoLimpio}?text=${encodeURIComponent(mensaje)}`
+          : `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
       }
 
       if (modal) modal.classList.remove('hidden');
@@ -6384,21 +6235,20 @@
       clienteModalWAId = null;
     }
 
-    async function copiarTextoWhatsApp() {
+    function copiarTextoWhatsApp() {
       const txtEl = document.getElementById('textoMensajeWhatsApp');
-      const texto = txtEl?.value || '';
-      if (!texto) return;
-
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(texto);
-        } else if (txtEl) {
-          txtEl.select();
+      if (!txtEl) return;
+      txtEl.select();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txtEl.value).then(() => {
+          mostrarToast('Mensaje copiado al portapapeles.', 'exito');
+        }).catch(() => {
           document.execCommand('copy');
-        }
-        mostrarToast('Mensaje copiado al portapapeles.', 'exito');
-      } catch (e) {
-        mostrarToast('No se pudo copiar automáticamente; copia el texto manualmente.', 'info');
+          mostrarToast('Mensaje copiado.', 'exito');
+        });
+      } else {
+        document.execCommand('copy');
+        mostrarToast('Mensaje copiado.', 'exito');
       }
     }
 
@@ -6406,7 +6256,7 @@
       const payload = {
         app: 'La Colmena',
         version: 1,
-        exportadoEn: new Date().toISOString(),
+        exportedAt: new Date().toISOString(),
         data: estadoApp
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -6418,16 +6268,16 @@
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       mostrarToast('Respaldo JSON descargado.', 'exito');
     }
 
-    function importarRespaldoJSON(archivo) {
-      if (!archivo) return;
+    function importarRespaldoJSON(file) {
+      if (!file) return;
       const reader = new FileReader();
       reader.onload = async (ev) => {
         try {
-          const parsed = JSON.parse(String(ev.target?.result || '{}'));
+          const parsed = JSON.parse(String(ev.target?.result || ''));
           const rawData = parsed && parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
           estadoApp = normalizarEstado(rawData);
           clienteExpandidoId = null;
@@ -6436,17 +6286,17 @@
           mostrarToast('El archivo JSON no es válido o está dañado.', 'error');
         }
       };
-      reader.readAsText(archivo);
+      reader.readAsText(file);
     }
 
     function abrirModalReinicio() {
-      const modal = document.getElementById('modalReinicio');
-      if (modal) modal.classList.remove('hidden');
+      const m = document.getElementById('modalReinicio');
+      if (m) m.classList.remove('hidden');
     }
 
     function cerrarModalReinicio() {
-      const modal = document.getElementById('modalReinicio');
-      if (modal) modal.classList.add('hidden');
+      const m = document.getElementById('modalReinicio');
+      if (m) m.classList.add('hidden');
     }
 
     async function confirmarReinicioLimpio() {
@@ -6456,137 +6306,132 @@
       await persistirCambios('Aplicación reiniciada desde cero sin datos de ejemplo.');
     }
 
-    function cambiarVista(nombreVista) {
-      const permitidas = ['clientes', 'rutas', 'nueva-venta', 'ventas-fecha', 'mapa', 'productos', 'stock', 'historial'];
-      vistaActual = permitidas.includes(nombreVista) ? nombreVista : 'clientes';
+    function cambiarVista(vistaDestino) {
+      const validas = ['clientes', 'rutas', 'nueva-venta', 'ventas-fecha', 'mapa', 'productos', 'stock', 'historial'];
+      if (!validas.includes(vistaDestino)) return;
+
+      vistaActual = vistaDestino;
 
       document.querySelectorAll('.vista-seccion').forEach((sec) => {
-        sec.classList.toggle('hidden', sec.id !== 'vista-' + vistaActual);
+        sec.classList.add('hidden');
       });
+      const activa = document.getElementById('vista-' + vistaDestino);
+      if (activa) activa.classList.remove('hidden');
 
       document.querySelectorAll('.nav-btn').forEach((btn) => {
-        const activa = btn.getAttribute('data-vista') === vistaActual;
-        btn.className = activa
+        const esEsta = btn.getAttribute('data-vista') === vistaDestino;
+        btn.className = esEsta
           ? 'nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-crema-50 text-tierra-900 shadow-sm cursor-pointer'
           : 'nav-btn py-2.5 px-1.5 sm:px-2 rounded-2xl text-[11px] sm:text-xs font-bold transition flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-1.5 bg-tierra-800 text-tierra-200 hover:bg-tierra-700 cursor-pointer';
       });
 
-      if (vistaActual === 'nueva-venta') {
-        prepararVistaNuevaVenta();
-      } else if (vistaActual === 'ventas-fecha') {
-        renderVentasPorFecha();
-      } else if (vistaActual === 'mapa') {
-        renderMapaYListaGPS();
-      } else if (vistaActual === 'productos') {
-        renderProductosCatalogo();
-      } else if (vistaActual === 'rutas') {
-        renderRutasCatalogo();
-      } else if (vistaActual === 'stock') {
-        renderInventarioSemanal();
-      } else if (vistaActual === 'historial') {
-        renderHistorialModificaciones();
-      } else {
+      if (vistaDestino === 'clientes') {
         renderListaClientes();
+      } else if (vistaDestino === 'nueva-venta') {
+        prepararVistaNuevaVenta();
+      } else if (vistaDestino === 'ventas-fecha') {
+        renderVentasPorFecha();
+      } else if (vistaDestino === 'mapa') {
+        renderMapaYListaGPS();
+      } else if (vistaDestino === 'productos') {
+        renderProductosCatalogo();
+      } else if (vistaDestino === 'rutas') {
+        renderRutasCatalogo();
+      } else if (vistaDestino === 'stock') {
+        renderInventarioSemanal();
+      } else if (vistaDestino === 'historial') {
+        renderHistorialCentralizado();
       }
     }
 
     function renderTodo() {
       renderKPIs();
-      poblarSelectoresZona();
-      if (vistaActual === 'clientes') {
-        renderListaClientes();
-      } else if (vistaActual === 'rutas') {
-        renderRutasCatalogo();
-      } else if (vistaActual === 'productos') {
-        renderProductosCatalogo();
-      } else if (vistaActual === 'stock') {
-        renderInventarioSemanal();
-      } else if (vistaActual === 'ventas-fecha') {
-        renderVentasPorFecha();
-      } else if (vistaActual === 'historial') {
-        renderHistorialModificaciones();
-      } else if (vistaActual === 'mapa') {
-        renderMapaYListaGPS();
+      renderListaClientes();
+      renderMapaYListaGPS();
+      renderProductosCatalogo();
+      renderRutasCatalogo();
+      renderInventarioSemanal();
+      renderVentasPorFecha();
+      renderHistorialCentralizado();
+      if (vistaActual === 'nueva-venta') {
+        renderSelectorRapidoProductosVenta();
+        actualizarBannerClienteVenta();
       }
     }
 
-    const LOGO_KEY = 'la_colmena_logo_v1';
-    const TEMA_KEY = 'la_colmena_tema_v1';
-
-    function aplicarLogoGuardado() {
-      let dataUrl = '';
-      try {
-        dataUrl = localStorage.getItem(LOGO_KEY) || '';
-      } catch (e) {}
-
-      const imgs = [document.getElementById('logoImgLogin'), document.getElementById('logoImgHeader')];
-      const svgs = [document.getElementById('logoSvgLogin'), document.getElementById('logoSvgHeader')];
-
-      imgs.forEach((img) => {
-        if (!img) return;
-        if (dataUrl) {
-          img.src = dataUrl;
-          img.classList.remove('hidden');
-        } else {
-          img.src = '';
-          img.classList.add('hidden');
-        }
-      });
-
-      svgs.forEach((svg) => {
-        if (!svg) return;
-        svg.classList.toggle('hidden', Boolean(dataUrl));
-      });
-    }
-
-    function manejarCambioLogo(archivo) {
-      if (!archivo) return;
-      if (!archivo.type || !archivo.type.startsWith('image/')) {
-        mostrarToast('Selecciona una imagen válida (PNG, JPG, WEBP).', 'error');
-        return;
-      }
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const resultado = String(ev.target?.result || '');
-        if (!resultado) return;
-        try {
-          localStorage.setItem(LOGO_KEY, resultado);
-        } catch (e) {
-          mostrarToast('La imagen es muy pesada para guardarse en el navegador.', 'error');
-          return;
-        }
-        aplicarLogoGuardado();
-        mostrarToast('Logo de La Colmena actualizado.', 'exito');
-      };
-      reader.readAsDataURL(archivo);
-    }
-
-    function actualizarBotonTema() {
+    function actualizarIconoBotonTema() {
       const btn = document.getElementById('btnToggleTema');
       if (!btn) return;
       const esOscuro = document.documentElement.classList.contains('dark-mode');
       btn.textContent = esOscuro ? '☀️' : '🌙';
-      btn.title = esOscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro';
     }
 
     function alternarTemaClaroOscuro() {
       const esOscuro = document.documentElement.classList.toggle('dark-mode');
       try {
-        localStorage.setItem(TEMA_KEY, esOscuro ? 'dark' : 'light');
+        localStorage.setItem('la_colmena_tema_v1', esOscuro ? 'dark' : 'light');
       } catch (e) {}
-      actualizarBotonTema();
-      mostrarToast(esOscuro ? 'Modo oscuro activado.' : 'Modo claro activado.', 'info');
+      actualizarIconoBotonTema();
     }
 
-    function registrarEventos() {
-      document.addEventListener('click', async (ev) => {
-        const target = ev.target instanceof Element ? ev.target.closest('[data-action]') : null;
+    const LOGO_STORAGE_KEY = 'la_colmena_logo_v1';
+
+    function aplicarLogoGuardado() {
+      let logoData = '';
+      try {
+        logoData = localStorage.getItem(LOGO_STORAGE_KEY) || '';
+      } catch (e) {}
+
+      const pares = [
+        { img: document.getElementById('logoImgLogin'), svg: document.getElementById('logoSvgLogin') },
+        { img: document.getElementById('logoImgHeader'), svg: document.getElementById('logoSvgHeader') }
+      ];
+
+      pares.forEach(({ img, svg }) => {
+        if (!img) return;
+        if (logoData) {
+          img.src = logoData;
+          img.classList.remove('hidden');
+          if (svg) svg.classList.add('hidden');
+        } else {
+          img.src = '';
+          img.classList.add('hidden');
+          if (svg) svg.classList.remove('hidden');
+        }
+      });
+    }
+
+    function cambiarLogoDesdeArchivo(file) {
+      if (!file) return;
+      if (!file.type || !file.type.startsWith('image/')) {
+        mostrarToast('Selecciona una imagen válida para el logo.', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const dataUrl = String(ev.target?.result || '');
+        if (!dataUrl) return;
+        try {
+          localStorage.setItem(LOGO_STORAGE_KEY, dataUrl);
+        } catch (e) {
+          mostrarToast('La imagen es muy pesada para guardarla en el navegador.', 'error');
+          return;
+        }
+        aplicarLogoGuardado();
+        mostrarToast('Logo de La Colmena actualizado.', 'exito');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function registrarEventosDelegados() {
+      document.addEventListener('click', async (event) => {
+        const target = event.target.closest('[data-action]');
         if (!target) return;
 
         const action = target.getAttribute('data-action');
 
         if (action === 'entrar-modo-local') {
-          window.entrarModoLocalDirecto();
+          window.abrirAppConUsuario({ email: 'Modo Local', uid: 'local', tipo: 'local' }, true);
         } else if (action === 'alternar-modo-auth') {
           alternarModoAuth();
         } else if (action === 'toggle-panel-firebase') {
@@ -6594,138 +6439,14 @@
         } else if (action === 'limpiar-firebase') {
           limpiarFirebase();
         } else if (action === 'probar-firebase') {
-          await inicializarFirebaseSiHayConfig();
+          await inicializarFirebaseSiHayConfig(obtenerCredencialesFirebaseFormulario());
         } else if (action === 'guardar-firebase') {
           await guardarYActivarFirebase();
-        } else if (action === 'cambiar-vista') {
-          const vista = target.getAttribute('data-vista');
-          cambiarVista(vista);
         } else if (action === 'cerrar-toast') {
           ocultarToast();
-        } else if (action === 'toggle-form-cliente') {
-          abrirFormCliente(null);
-        } else if (action === 'cancelar-form-cliente') {
-          cancelarFormCliente();
-        } else if (action === 'capturar-gps') {
-          capturarUbicacionGPSActual();
-        } else if (action === 'toggle-acordeon') {
-          const cid = target.getAttribute('data-cliente-id');
-          toggleAcordeonCliente(cid);
-        } else if (action === 'mover-cliente-orden') {
-          const cid = target.getAttribute('data-cliente-id');
-          const dir = target.getAttribute('data-direccion');
-          await moverClienteOrden(cid, dir);
-        } else if (action === 'editar-cliente') {
-          const cid = target.getAttribute('data-cliente-id');
-          abrirFormCliente(cid);
-        } else if (action === 'eliminar-cliente') {
-          const cid = target.getAttribute('data-cliente-id');
-          await eliminarCliente(cid);
-        } else if (action === 'anotar-compra-cliente') {
-          const cid = target.getAttribute('data-cliente-id');
-          cambiarVista('nueva-venta');
-          prepararVistaNuevaVenta(cid);
-        } else if (action === 'abrir-wa') {
-          const cid = target.getAttribute('data-cliente-id');
-          abrirModalWhatsApp(cid);
-        } else if (action === 'cerrar-modal-wa') {
-          cerrarModalWhatsApp();
-        } else if (action === 'copiar-texto-wa') {
-          await copiarTextoWhatsApp();
-        } else if (action === 'pagar-todo-cliente') {
-          const cid = target.getAttribute('data-cliente-id');
-          await marcarTodoClientePagado(cid);
-        } else if (action === 'pagar-entrega') {
-          const vid = target.getAttribute('data-venta-id');
-          await marcarEntregaPagada(vid);
-        } else if (action === 'alternar-item') {
-          const vid = target.getAttribute('data-venta-id');
-          const iid = target.getAttribute('data-item-id');
-          await alternarEstadoItem(vid, iid);
-        } else if (action === 'eliminar-item') {
-          const vid = target.getAttribute('data-venta-id');
-          const iid = target.getAttribute('data-item-id');
-          await eliminarItemHistorial(vid, iid);
-        } else if (action === 'ajustar-prod-rapido') {
-          const pid = target.getAttribute('data-producto-id');
-          const delta = Number(target.getAttribute('data-delta') || 0);
-          ajustarProductoRapidoVenta(pid, delta);
-        } else if (action === 'agregar-fila-venta') {
-          agregarFilaProductoVenta();
-        } else if (action === 'quitar-fila-venta') {
-          const fid = target.getAttribute('data-fila-id');
-          quitarFilaProductoVenta(fid);
-        } else if (action === 'aplicar-inicio-semana') {
-          await establecerInicioSemanaManual();
-        } else if (action === 'fecha-hoy') {
-          renderVentasPorFecha(obtenerFechaHoyLocalYYYYMMDD());
-        } else if (action === 'fecha-todas') {
-          renderVentasPorFecha('');
-        } else if (action === 'centrar-mi-ubicacion') {
-          centrarMapaEnMiUbicacion();
-        } else if (action === 'toggle-modo-marcar-mapa') {
-          modoMarcarEnMapa = !modoMarcarEnMapa;
-          actualizarTextoModoMarcarMapa();
-        } else if (action === 'marcar-centro-mira') {
-          await marcarCentroMiraEnMapa();
-        } else if (action === 'marcar-bodega-gps') {
-          await marcarBodegaConGPSActual();
-        } else if (action === 'quitar-marca-mapa-seleccionada') {
-          await quitarMarcaMapaSeleccionada();
-        } else if (action === 'buscar-calle-mapa') {
-          await buscarCalleEnMapa();
-        } else if (action === 'seleccionar-bodega-mapa') {
-          const cid = target.getAttribute('data-cliente-id');
-          seleccionarBodegaParaRuta(cid);
-        } else if (action === 'trazar-ruta-app') {
-          await trazarRutaEnLaApp(true);
-        } else if (action === 'limpiar-ruta-mapa') {
-          limpiarRutaMapa();
-        } else if (action === 'editar-producto') {
-          const pid = target.getAttribute('data-producto-id');
-          editarProducto(pid);
-        } else if (action === 'cancelar-edicion-producto') {
-          cancelarEdicionProducto();
-        } else if (action === 'eliminar-producto') {
-          const pid = target.getAttribute('data-producto-id');
-          await eliminarProducto(pid);
-        } else if (action === 'editar-ruta') {
-          const rid = target.getAttribute('data-ruta-id');
-          editarRuta(rid);
-        } else if (action === 'cancelar-edicion-ruta') {
-          cancelarEdicionRuta();
-        } else if (action === 'eliminar-ruta') {
-          const rid = target.getAttribute('data-ruta-id');
-          await eliminarRuta(rid);
-        } else if (action === 'toggle-editor-inventario') {
-          abrirEditorInventarioSemanal();
-        } else if (action === 'cancelar-editor-inventario') {
-          abrirEditorInventarioSemanal(false);
-        } else if (action === 'guardar-inventario-semanal') {
-          await guardarInventarioSemanal();
-        } else if (action === 'reiniciar-inventario-semanal') {
-          await reiniciarInventarioSemanal();
-        } else if (action === 'toggle-semana-stock') {
-          const semKey = target.getAttribute('data-semana-key');
-          if (semKey) {
-            if (semanasExpandidasStock.has(semKey)) {
-              semanasExpandidasStock.delete(semKey);
-            } else {
-              semanasExpandidasStock.add(semKey);
-            }
-            renderVentasSemanaYMesEnStock();
-          }
-        } else if (action === 'eliminar-registro-stock') {
-          const cid = target.getAttribute('data-cliente-id');
-          const vid = target.getAttribute('data-venta-id');
-          await eliminarRegistroVentaStock(cid, vid);
-        } else if (action === 'eliminar-semana-stock') {
-          const semKey = target.getAttribute('data-semana-key');
-          await eliminarRegistroSemanalStock(semKey);
-        } else if (action === 'mes-actual-stock') {
-          const inpMes = document.getElementById('filtroMesStock');
-          if (inpMes) inpMes.value = obtenerMesActualYYYYMM();
-          renderVentasSemanaYMesEnStock();
+        } else if (action === 'cambiar-vista') {
+          const vista = target.getAttribute('data-vista');
+          if (vista) cambiarVista(vista);
         } else if (action === 'toggle-tema') {
           alternarTemaClaroOscuro();
         } else if (action === 'exportar-json') {
@@ -6738,13 +6459,173 @@
           await confirmarReinicioLimpio();
         } else if (action === 'cerrar-sesion') {
           cerrarSesion();
+        } else if (action === 'toggle-form-cliente') {
+          const cont = document.getElementById('contenedorFormCliente');
+          if (cont && !cont.classList.contains('hidden')) {
+            cancelarFormCliente();
+          } else {
+            abrirFormCliente(null);
+          }
+        } else if (action === 'cancelar-form-cliente') {
+          cancelarFormCliente();
+        } else if (action === 'capturar-gps') {
+          capturarUbicacionGPSActual();
+        } else if (action === 'mover-cliente-orden') {
+          const cliId = target.getAttribute('data-cliente-id');
+          const dir = target.getAttribute('data-direccion');
+          await moverClienteOrden(cliId, dir);
+        } else if (action === 'toggle-acordeon') {
+          const cliId = target.getAttribute('data-cliente-id');
+          if (cliId) toggleAcordeonCliente(cliId);
+        } else if (action === 'editar-cliente') {
+          const cliId = target.getAttribute('data-cliente-id');
+          if (cliId) abrirFormCliente(cliId);
+        } else if (action === 'eliminar-cliente') {
+          const cliId = target.getAttribute('data-cliente-id');
+          if (cliId) await eliminarCliente(cliId);
+        } else if (action === 'anotar-compra-cliente') {
+          const cliId = target.getAttribute('data-cliente-id');
+          cambiarVista('nueva-venta');
+          prepararVistaNuevaVenta(cliId);
+        } else if (action === 'abrir-wa') {
+          const cliId = target.getAttribute('data-cliente-id');
+          if (cliId) abrirModalWhatsApp(cliId);
+        } else if (action === 'cerrar-modal-wa') {
+          cerrarModalWhatsApp();
+        } else if (action === 'copiar-texto-wa') {
+          copiarTextoWhatsApp();
+        } else if (action === 'alternar-item') {
+          const vId = target.getAttribute('data-venta-id');
+          const iId = target.getAttribute('data-item-id');
+          if (vId && iId) await alternarEstadoItem(vId, iId);
+        } else if (action === 'pagar-entrega') {
+          const vId = target.getAttribute('data-venta-id');
+          if (vId) await marcarEntregaPagada(vId);
+        } else if (action === 'pagar-todo-cliente') {
+          const cId = target.getAttribute('data-cliente-id');
+          if (cId) await marcarTodoClientePagado(cId);
+        } else if (action === 'eliminar-item') {
+          const vId = target.getAttribute('data-venta-id');
+          const iId = target.getAttribute('data-item-id');
+          if (vId && iId) await eliminarItemHistorial(vId, iId);
+        } else if (action === 'ajustar-prod-rapido') {
+          const pId = target.getAttribute('data-producto-id');
+          const delta = Number(target.getAttribute('data-delta') || 0);
+          ajustarProductoRapidoVenta(pId, delta);
+        } else if (action === 'agregar-fila-venta') {
+          agregarFilaProductoVenta();
+        } else if (action === 'quitar-fila-venta') {
+          const filaId = target.getAttribute('data-fila-id');
+          if (filaId) quitarFilaProductoVenta(filaId);
+        } else if (action === 'fecha-hoy') {
+          renderVentasPorFecha(obtenerFechaHoyLocalYYYYMMDD());
+        } else if (action === 'fecha-todas') {
+          renderVentasPorFecha('');
+        } else if (action === 'ver-cliente-desde-fecha') {
+          const cliId = target.getAttribute('data-cliente-id');
+          if (cliId) {
+            clienteExpandidoId = cliId;
+            cambiarVista('clientes');
+          }
+        } else if (action === 'toggle-modo-marcar-mapa') {
+          modoMarcarEnMapa = !modoMarcarEnMapa;
+          actualizarUIModoMarcarMapa();
+        } else if (action === 'marcar-centro-mira') {
+          await marcarBodegaEnCentroDeMira();
+        } else if (action === 'marcar-bodega-gps') {
+          await marcarBodegaConGPSActual();
+        } else if (action === 'centrar-mi-ubicacion') {
+          await capturarYGuardarUbicacionExactaUsuario(true);
+        } else if (action === 'marcar-ubicacion-usuario-rutas') {
+          await capturarYGuardarUbicacionExactaUsuario(true);
+        } else if (action === 'ver-usuario-en-mapa') {
+          const latU = parseFloat(target.getAttribute('data-lat'));
+          const lngU = parseFloat(target.getAttribute('data-lng'));
+          cambiarVista('mapa');
+          if (Number.isFinite(latU) && Number.isFinite(lngU) && mapaLeafletInstance) {
+            mapaLeafletInstance._evitarFitBoundsTrasMarcar = true;
+            mapaLeafletInstance.setView([latU, lngU], 16, { animate: true });
+          }
+        } else if (action === 'buscar-calle-mapa') {
+          await buscarCalleEnMapa();
+        } else if (action === 'quitar-marca-mapa-seleccionada') {
+          await quitarMarcaMapaBodega(null);
+        } else if (action === 'quitar-marca-mapa-bodega') {
+          const cliId = target.getAttribute('data-cliente-id');
+          await quitarMarcaMapaBodega(cliId);
+        } else if (action === 'seleccionar-bodega-mapa') {
+          const cliId = target.getAttribute('data-cliente-id');
+          const selBodega = document.getElementById('selectBodegaMarcarMapa');
+          if (cliId && selBodega) {
+            selBodega.value = cliId;
+            modoMarcarEnMapa = true;
+            renderMapaYListaGPS();
+            mostrarToast('Bodega seleccionada. Toca el mapa o usa "Fijar en centro (+)" para marcarla.', 'info');
+          }
+        } else if (action === 'ver-ruta-bodega') {
+          const cliId = target.getAttribute('data-cliente-id');
+          if (cliId) {
+            actualizarPanelRutaParaBodega(cliId);
+            await trazarRutaEnLaApp(true);
+          }
+        } else if (action === 'trazar-ruta-app') {
+          await trazarRutaEnLaApp(true);
+        } else if (action === 'limpiar-ruta-mapa') {
+          limpiarRutaActivaEnMapa();
+        } else if (action === 'editar-producto') {
+          const pId = target.getAttribute('data-producto-id');
+          if (pId) prepararEdicionProducto(pId);
+        } else if (action === 'cancelar-edicion-producto') {
+          cancelarEdicionProducto();
+        } else if (action === 'eliminar-producto') {
+          const pId = target.getAttribute('data-producto-id');
+          if (pId) await eliminarProductoCatalogo(pId);
+        } else if (action === 'editar-ruta') {
+          const rId = target.getAttribute('data-ruta-id');
+          if (rId) prepararEdicionRuta(rId);
+        } else if (action === 'cancelar-edicion-ruta') {
+          cancelarEdicionRuta();
+        } else if (action === 'eliminar-ruta') {
+          const rId = target.getAttribute('data-ruta-id');
+          if (rId) await eliminarRutaCatalogo(rId);
+        } else if (action === 'toggle-editor-inventario') {
+          abrirEditorInventarioSemanal();
+        } else if (action === 'cancelar-editor-inventario') {
+          abrirEditorInventarioSemanal(false);
+        } else if (action === 'guardar-inventario-semanal') {
+          await guardarInventarioSemanal();
+        } else if (action === 'aplicar-inicio-semana') {
+          await establecerInicioSemanaManual();
+        } else if (action === 'reiniciar-inventario-semanal') {
+          await reiniciarInventarioSemanal();
+        } else if (action === 'mes-actual-stock') {
+          const inpMes = document.getElementById('filtroMesStock');
+          if (inpMes) inpMes.value = obtenerMesActualYYYYMM();
+          renderVentasSemanaYMesEnStock();
+        } else if (action === 'toggle-semana-stock') {
+          const semKey = target.getAttribute('data-semana-key');
+          if (semKey) {
+            if (semanasExpandidasStock.has(semKey)) {
+              semanasExpandidasStock.delete(semKey);
+            } else {
+              semanasExpandidasStock.add(semKey);
+            }
+            renderVentasSemanaYMesEnStock();
+          }
+        } else if (action === 'eliminar-registro-stock') {
+          const cId = target.getAttribute('data-cliente-id');
+          const vId = target.getAttribute('data-venta-id');
+          if (cId && vId) await eliminarRegistroVentaStock(cId, vId);
+        } else if (action === 'eliminar-semana-stock') {
+          const semKey = target.getAttribute('data-semana-key');
+          if (semKey) await eliminarRegistroSemanalStock(semKey);
         }
       });
 
-      document.addEventListener('submit', async (ev) => {
-        const form = ev.target instanceof Element ? ev.target.closest('form[data-action]') : null;
+      document.addEventListener('submit', async (event) => {
+        const form = event.target.closest('form[data-action]');
         if (!form) return;
-        ev.preventDefault();
+        event.preventDefault();
 
         const action = form.getAttribute('data-action');
         if (action === 'submit-auth') {
@@ -6754,116 +6635,133 @@
         } else if (action === 'guardar-venta') {
           await guardarNuevaVenta();
         } else if (action === 'guardar-producto') {
-          await guardarProducto();
+          await guardarProductoCatalogo();
         } else if (action === 'guardar-ruta') {
-          await guardarRuta();
+          await guardarRutaCatalogo();
         }
       });
 
-      document.addEventListener('change', (ev) => {
-        const target = ev.target;
-        if (!(target instanceof Element)) return;
+      document.addEventListener('input', (event) => {
+        const target = event.target;
+        if (!target) return;
+        if (target.id === 'buscadorClientes') {
+          renderListaClientes();
+        } else if (target.matches('.inp-cant-vta')) {
+          recalcularTotalesNuevaVenta();
+        }
+      });
 
-        if (target.id === 'inputImportarJSON' && target.files && target.files[0]) {
+      document.addEventListener('change', (event) => {
+        const target = event.target;
+        if (!target) return;
+        if (target.id === 'filtroZonaClientes' || target.id === 'filtroEstadoClientes') {
+          renderListaClientes();
+        } else if (target.id === 'filtroZonaMapa') {
+          renderMapaYListaGPS();
+        } else if (target.id === 'selectBodegaMarcarMapa') {
+          const idElegida = target.value;
+          const cli = estadoApp.clientes.find((c) => c.id === idElegida);
+          const coords = cli ? obtenerCoordenadasClienteValidas(cli) : null;
+          if (coords && mapaLeafletInstance) {
+            mapaLeafletInstance._evitarFitBoundsTrasMarcar = true;
+            mapaLeafletInstance.setView([coords.lat, coords.lng], Math.max(mapaLeafletInstance.getZoom() || 16, 16), { animate: true });
+          }
+          renderMapaYListaGPS();
+        } else if (target.id === 'selectVentaCliente' || target.id === 'selectVentaEstado') {
+          actualizarBannerClienteVenta();
+        } else if (target.matches('.sel-prod-vta')) {
+          recalcularTotalesNuevaVenta();
+        } else if (target.id === 'filtroFechaExacta') {
+          const val = (target.value || '').trim();
+          const sel = document.getElementById('filtroFechaRegistrada');
+          if (sel) {
+            sel.value = val && Array.from(sel.options).some((o) => o.value === val) ? val : 'TODAS';
+          }
+          renderVentasPorFecha();
+        } else if (target.id === 'filtroFechaRegistrada') {
+          const val = target.value;
+          const inp = document.getElementById('filtroFechaExacta');
+          if (inp) {
+            inp.value = val && val !== 'TODAS' ? val : '';
+          }
+          renderVentasPorFecha();
+        } else if (target.id === 'filtroSemanaStock' || target.id === 'filtroMesStock') {
+          renderVentasSemanaYMesEnStock();
+        } else if (target.id === 'inputImportarJSON' && target.files && target.files[0]) {
           importarRespaldoJSON(target.files[0]);
           target.value = '';
         } else if (target.id === 'inputCambiarLogo' && target.files && target.files[0]) {
-          manejarCambioLogo(target.files[0]);
+          cambiarLogoDesdeArchivo(target.files[0]);
           target.value = '';
-        } else if (target.id === 'selectVentaCliente') {
-          actualizarBannerClienteVenta();
-        } else if (target.id === 'selectVentaEstado') {
-          recalcularTotalesNuevaVenta();
-        } else if (target.id === 'filtroZonaClientes' || target.id === 'filtroEstadoClientes') {
-          renderListaClientes();
-        } else if (target.id === 'filtroFechaExacta') {
-          const selF = document.getElementById('filtroFechaRegistrada');
-          if (selF) selF.value = 'TODAS';
-          renderVentasPorFecha();
-        } else if (target.id === 'filtroFechaRegistrada') {
-          const inpF = document.getElementById('filtroFechaExacta');
-          if (inpF) {
-            inpF.value = target.value === 'TODAS' ? '' : target.value;
-          }
-          renderVentasPorFecha();
-        } else if (target.id === 'filtroZonaMapa') {
-          renderMapaYListaGPS();
-        } else if (target.id === 'filtroSemanaStock' || target.id === 'filtroMesStock') {
-          renderVentasSemanaYMesEnStock();
-        } else if (target.id === 'selectBodegaMarcarMapa') {
-          actualizarTextoModoMarcarMapa();
-        } else if (target.classList.contains('sel-prod-vta') || target.classList.contains('inp-cant-vta')) {
-          recalcularTotalesNuevaVenta();
         }
       });
 
-      document.addEventListener('input', (ev) => {
-        const target = ev.target;
-        if (!(target instanceof Element)) return;
-        if (target.id === 'buscadorClientes') {
-          renderListaClientes();
-        } else if (target.classList.contains('inp-cant-vta')) {
-          recalcularTotalesNuevaVenta();
-        }
-      });
-
-      document.addEventListener('keydown', (ev) => {
-        if (ev.target instanceof Element && ev.target.id === 'buscarCalleMapa' && ev.key === 'Enter') {
-          ev.preventDefault();
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && event.target && event.target.id === 'buscarCalleMapa') {
+          event.preventDefault();
           buscarCalleEnMapa();
-        }
-      });
-
-      window.addEventListener('online', () => {
-        if (usuarioActual && usuarioActual.tipo === 'nube') {
-          sincronizarConNube(true);
         }
       });
     }
 
-    async function arrancarApp() {
+    async function iniciarAplicacion() {
       cargarEstadoLocal();
+      registrarEventosDelegados();
+      actualizarIconoBotonTema();
       aplicarLogoGuardado();
-      actualizarBotonTema();
-      registrarEventos();
+      renderTodo();
 
-      let sesionGuardada = null;
-      try {
-        const rawLocal = localStorage.getItem(SESION_LOCAL_KEY);
-        if (rawLocal) {
-          const parsedLocal = JSON.parse(rawLocal);
-          if (parsedLocal && parsedLocal.tipo === 'local') {
-            sesionGuardada = parsedLocal;
+      window.addEventListener('online', async () => {
+        if (usuarioActual && usuarioActual.tipo === 'nube') {
+          if (!firebaseDbInstance || !window.__laColmenaFb) {
+            await inicializarFirebaseSiHayConfig();
+            suscribirNubeSiAplica();
           }
+          await sincronizarConNube(true);
         }
-        if (!sesionGuardada) {
-          const rawNube = localStorage.getItem(ULTIMA_SESION_NUBE_KEY);
-          if (rawNube) {
-            const parsedNube = JSON.parse(rawNube);
-            if (parsedNube && parsedNube.email) {
-              sesionGuardada = {
-                email: parsedNube.email,
-                uid: parsedNube.uid || ('offline_' + parsedNube.email.toLowerCase()),
-                tipo: 'nube'
-              };
-            }
+      });
+
+      let restaurada = false;
+      try {
+        const sesionLocalStr = localStorage.getItem(SESION_LOCAL_KEY);
+        if (sesionLocalStr) {
+          const sesionLocal = JSON.parse(sesionLocalStr);
+          if (sesionLocal && sesionLocal.tipo === 'local') {
+            window.abrirAppConUsuario({ email: sesionLocal.email || 'Modo Local', uid: 'local', tipo: 'local' }, false);
+            restaurada = true;
           }
         }
       } catch (e) {}
 
-      if (sesionGuardada) {
-        window.abrirAppConUsuario(sesionGuardada, false);
-      } else {
-        renderTodo();
+      if (!restaurada) {
+        try {
+          const ultimaNubeStr = localStorage.getItem(ULTIMA_SESION_NUBE_KEY);
+          if (ultimaNubeStr) {
+            const ultimaNube = JSON.parse(ultimaNubeStr);
+            if (ultimaNube && ultimaNube.tipo === 'nube') {
+              window.abrirAppConUsuario({
+                email: ultimaNube.email || 'Usuario en la nube',
+                uid: ultimaNube.uid || '',
+                tipo: 'nube'
+              }, false);
+              restaurada = true;
+            }
+          }
+        } catch (e) {}
       }
 
-      await inicializarFirebaseSiHayConfig();
-      if (usuarioActual && usuarioActual.tipo === 'nube') {
-        suscribirNubeSiAplica();
+      if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+        await inicializarFirebaseSiHayConfig();
+      } else {
+        actualizarEtiquetaEstadoFirebase('Estado nube: Sin internet. Puedes entrar en Modo Local.', false);
       }
     }
 
-    arrancarApp();
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', iniciarAplicacion);
+    } else {
+      iniciarAplicacion();
+    }
   </script>
 
   <script>
