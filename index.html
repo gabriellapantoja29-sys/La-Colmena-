@@ -5117,8 +5117,165 @@
       }).join('');
     }
 
+    // =====================================================================
+    // CACHÉ DE MAPA Y COLA SIN INTERNET (OFFLINE -> SYNC AL VOLVER SEÑAL)
+    // =====================================================================
+    const COLMENA_TILES_DB = 'la_colmena_tiles_offline_v1';
+    const COLMENA_TILES_STORE = 'tiles';
+    const COLMENA_OFFLINE_MAP_QUEUE_KEY = 'la_colmena_offline_map_queue_v1';
+
+    function abrirDBTilesOffline() {
+      return new Promise((resolve) => {
+        if (typeof indexedDB === 'undefined') {
+          resolve(null);
+          return;
+        }
+        try {
+          const req = indexedDB.open(COLMENA_TILES_DB, 1);
+          req.onupgradeneeded = () => {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(COLMENA_TILES_STORE)) {
+              db.createObjectStore(COLMENA_TILES_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function leerTileCacheado(key) {
+      const db = await abrirDBTilesOffline();
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(COLMENA_TILES_STORE, 'readonly');
+          const req = tx.objectStore(COLMENA_TILES_STORE).get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function guardarTileCacheado(key, blob) {
+      const db = await abrirDBTilesOffline();
+      if (!db || !blob) return;
+      try {
+        const tx = db.transaction(COLMENA_TILES_STORE, 'readwrite');
+        tx.objectStore(COLMENA_TILES_STORE).put(blob, key);
+      } catch (e) {}
+    }
+
+    function encolarAccionMapaOffline(accion) {
+      try {
+        const cola = JSON.parse(localStorage.getItem(COLMENA_OFFLINE_MAP_QUEUE_KEY) || '[]');
+        cola.push({ ...accion, ts: Date.now() });
+        localStorage.setItem(COLMENA_OFFLINE_MAP_QUEUE_KEY, JSON.stringify(cola));
+      } catch (e) {}
+    }
+
+    async function sincronizarColaMapaOffline() {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      let cola = [];
+      try {
+        cola = JSON.parse(localStorage.getItem(COLMENA_OFFLINE_MAP_QUEUE_KEY) || '[]');
+      } catch (e) {
+        cola = [];
+      }
+      if (!Array.isArray(cola) || cola.length === 0) return;
+      localStorage.removeItem(COLMENA_OFFLINE_MAP_QUEUE_KEY);
+      if (typeof persistirCambios === 'function') {
+        await persistirCambios(`Sincronizadas ${cola.length} ubicaciones/rutas guardadas sin internet.`);
+      }
+    }
+
+    if (typeof window !== 'undefined' && !window.__colmenaOfflineSyncListener) {
+      window.__colmenaOfflineSyncListener = true;
+      window.addEventListener('online', () => {
+        sincronizarColaMapaOffline();
+      });
+    }
+
+    function crearCapaCacheable(layerKey, urlTemplate, options = {}) {
+      if (typeof L === 'undefined') return null;
+      const CacheableTileLayer = L.TileLayer.extend({
+        createTile: function (coords, done) {
+          const tile = document.createElement('img');
+          tile.alt = '';
+          tile.setAttribute('role', 'presentation');
+          const url = this.getTileUrl(coords);
+          const cacheKey = `${layerKey}_${coords.z}_${coords.x}_${coords.y}`;
+          let createdObjectUrl = null;
+
+          const cleanupUrl = () => {
+            if (createdObjectUrl) {
+              setTimeout(() => {
+                try { URL.revokeObjectURL(createdObjectUrl); } catch (e) {}
+              }, 4000);
+            }
+          };
+
+          leerTileCacheado(cacheKey).then(async (cachedBlob) => {
+            if (cachedBlob instanceof Blob && cachedBlob.size > 0) {
+              createdObjectUrl = URL.createObjectURL(cachedBlob);
+              tile.onload = () => { cleanupUrl(); done(null, tile); };
+              tile.onerror = () => { cleanupUrl(); done(null, tile); };
+              tile.src = createdObjectUrl;
+              return;
+            }
+
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+              done(null, tile);
+              return;
+            }
+
+            try {
+              const resp = await fetch(url, { mode: 'cors' });
+              if (!resp.ok) {
+                tile.src = url;
+                tile.onload = () => done(null, tile);
+                tile.onerror = () => done(null, tile);
+                return;
+              }
+              const blob = await resp.blob();
+              if (blob && blob.size > 0) {
+                guardarTileCacheado(cacheKey, blob);
+                createdObjectUrl = URL.createObjectURL(blob);
+                tile.onload = () => { cleanupUrl(); done(null, tile); };
+                tile.onerror = () => { cleanupUrl(); done(null, tile); };
+                tile.src = createdObjectUrl;
+              } else {
+                done(null, tile);
+              }
+            } catch (err) {
+              tile.src = url;
+              tile.onload = () => done(null, tile);
+              tile.onerror = () => done(null, tile);
+            }
+          }).catch(() => {
+            tile.src = url;
+            tile.onload = () => done(null, tile);
+            tile.onerror = () => done(null, tile);
+          });
+
+          return tile;
+        }
+      });
+
+      return new CacheableTileLayer(urlTemplate, {
+        maxZoom: 20,
+        maxNativeZoom: 19,
+        crossOrigin: true,
+        ...options
+      });
+    }
+
     function crearIconoPinUsuario(esActual) {
-      const colorFondo = esActual ? '#1F6347' : '#B56E1E';
+      const colorFondo = esActual ? '#3B2316' : '#824E38';
       return L.divIcon({
         className: 'colmena-pin-wrapper',
         iconSize: [32, 40],
@@ -5243,8 +5400,8 @@
       }).join('');
     }
 
-    function crearIconoPinBodega(tieneDeuda) {
-      const colorFondo = tieneDeuda ? '#BE4D31' : '#287D5A';
+    function crearIconoPinBodega() {
+      const colorFondo = '#633A29';
       return L.divIcon({
         className: 'colmena-pin-wrapper',
         iconSize: [32, 40],
@@ -5252,6 +5409,50 @@
         popupAnchor: [0, -38],
         html: `<div class="colmena-pin"><div class="colmena-pin-head" style="background:${colorFondo};"><div class="colmena-pin-dot"></div></div></div>`
       });
+    }
+
+    let watchIdUbicacionTiempoReal = null;
+    let ultimoEnvioUbicacionRT = 0;
+
+    function iniciarSeguimientoUbicacionTiempoReal() {
+      if (!navigator.geolocation || watchIdUbicacionTiempoReal !== null) return;
+      watchIdUbicacionTiempoReal = navigator.geolocation.watchPosition(
+        async (pos) => {
+          const latFija = Number(Number(pos.coords.latitude).toFixed(6));
+          const lngFija = Number(Number(pos.coords.longitude).toFixed(6));
+          const precisionM = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null;
+          const actor = usuarioActual?.email || 'Modo Local';
+          const claveUsuario = actor.toLowerCase();
+
+          ubicacionUsuarioActual = { lat: latFija, lng: lngFija, accuracy: precisionM };
+          if (!estadoApp.ubicacionesUsuarios || typeof estadoApp.ubicacionesUsuarios !== 'object') {
+            estadoApp.ubicacionesUsuarios = {};
+          }
+          estadoApp.ubicacionesUsuarios[claveUsuario] = {
+            usuario: actor,
+            lat: latFija,
+            lng: lngFija,
+            accuracy: precisionM,
+            actualizadoEn: obtenerFechaHoraActual()
+          };
+
+          if (mapaLeafletInstance) {
+            renderUbicacionesUsuariosEnMapa();
+          }
+
+          const ahora = Date.now();
+          if (ahora - ultimoEnvioUbicacionRT > 15000) {
+            ultimoEnvioUbicacionRT = ahora;
+            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+              encolarAccionMapaOffline({ tipo: 'ubicacion_usuario', claveUsuario, lat: latFija, lng: lngFija });
+            } else {
+              await persistirCambios('');
+            }
+          }
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 5000, timeout: 12000 }
+      );
     }
 
     function asegurarMapaLeaflet() {
@@ -5270,47 +5471,79 @@
           zoomControl: true
         });
 
-        const capaCalles = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap',
-          maxZoom: 20,
-          maxNativeZoom: 19
+        const capaCallesNitidasGoogle = crearCapaCacheable('google_street', 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+          attribution: '&copy; Google Maps'
         });
 
-        const capaCallesDetallada = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; OpenStreetMap &copy; CARTO',
-          subdomains: 'abcd',
-          maxZoom: 20,
-          maxNativeZoom: 19
+        const capaSateliteBase = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri World Imagery'
         });
 
-        const capaSatelite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri',
-          maxZoom: 20,
-          maxNativeZoom: 19
+        const capaNombresSatelite = crearCapaCacheable('esri_labels', 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri'
         });
 
-        const capaEtiquetasSatelite = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
-          attribution: '&copy; CARTO',
-          subdomains: 'abcd',
-          maxZoom: 20,
-          maxNativeZoom: 19
+        const grupoHibridoSateliteCalles = L.layerGroup([capaSateliteBase, capaNombresSatelite]);
+
+        const capaCallesEsri = crearCapaCacheable('esri_street', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri'
         });
 
-        const grupoSateliteConCalles = L.layerGroup([capaSatelite, capaEtiquetasSatelite]);
+        const capaCallesOSM = crearCapaCacheable('osm_nitido', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        });
 
-        capaCalles.addTo(mapaLeafletInstance);
+        const capaSateliteEsri = crearCapaCacheable('esri_sat_solo', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri World Imagery'
+        });
+
+        const CapaSinInternetRuta = L.Layer.extend({
+          onAdd: function (map) {
+            this._map = map;
+            this._hud = L.control({ position: 'bottomleft' });
+            this._hud.onAdd = function () {
+              const div = L.DomUtil.create('div', 'colmena-recorrido-hud');
+              div.style.cssText = 'background:#2E1A12;color:#FFFDF9;padding:6px 10px;border-radius:12px;font-size:11px;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,0.3);';
+              const totalConUbicacion = Array.isArray(estadoApp?.clientes)
+                ? estadoApp.clientes.filter((c) => Number.isFinite(parseFloat(c.lat)) && Number.isFinite(parseFloat(c.lng))).length
+                : 0;
+              const tieneRuta = Boolean(capaRutaLeaflet && capaRutaLeaflet.getLayers && capaRutaLeaflet.getLayers().length > 0);
+              div.innerHTML = 'Sin Internet · ' + totalConUbicacion + ' bodegas guardadas' + (tieneRuta ? ' · Ruta activa' : ' · Ruta lista');
+              return div;
+            };
+            this._hud.addTo(map);
+          },
+          onRemove: function (map) {
+            if (this._hud) {
+              map.removeControl(this._hud);
+              this._hud = null;
+            }
+          }
+        });
+        const capaSinInternetVerRuta = new CapaSinInternetRuta();
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          capaSinInternetVerRuta.addTo(mapaLeafletInstance);
+        } else {
+          capaCallesOSM.addTo(mapaLeafletInstance);
+        }
 
         L.control.layers(
           {
-            'Calles': capaCalles,
-            'Calles Detalladas': capaCallesDetallada,
-            'Satélite + Calles': grupoSateliteConCalles
+            'Calles Nítidas (Google)': capaCallesNitidasGoogle,
+            'Híbrido Satélite + Calles': grupoHibridoSateliteCalles,
+            'Calles Esri': capaCallesEsri,
+            'Calles OSM': capaCallesOSM,
+            'Satélite (Esri)': capaSateliteEsri,
+            'Sin Internet (Ver Ruta)': capaSinInternetVerRuta
           },
           null,
           { position: 'topright', collapsed: false }
         ).addTo(mapaLeafletInstance);
 
         capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+        capaUsuariosLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
+        capaRutaLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
 
         mapaLeafletInstance.on('click', async (ev) => {
           if (!modoMarcarEnMapa) return;
@@ -5324,6 +5557,8 @@
             await asignarCoordenadasABodegaEnMapa(bodegaId, ev.latlng.lat, ev.latlng.lng, 'tocando el mapa');
           }
         });
+
+        iniciarSeguimientoUbicacionTiempoReal();
       }
 
       setTimeout(() => {
@@ -5378,6 +5613,18 @@
 
       const latFija = Number(Number(lat).toFixed(6));
       const lngFija = Number(Number(lng).toFixed(6));
+      const cli = estadoApp.clientes[idx];
+      const yaTeniaUbicacion = Number.isFinite(parseFloat(cli.lat)) && Number.isFinite(parseFloat(cli.lng));
+
+      const mensajeConfirmacion = yaTeniaUbicacion
+        ? `¿Estás segura de que deseas CAMBIAR la ubicación actual de "${cli.nombre}" a estas nuevas coordenadas (${latFija}, ${lngFija})?`
+        : `¿Estás segura de que deseas guardar esta ubicación (${latFija}, ${lngFija}) para "${cli.nombre}"?`;
+
+      if (!window.confirm(mensajeConfirmacion)) {
+        mostrarToast('Cambio de ubicación cancelado.', 'info');
+        return;
+      }
+
       const linkGenerado = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latFija + ',' + lngFija)}`;
 
       estadoApp.clientes[idx].lat = latFija;
@@ -5391,6 +5638,16 @@
 
       if (mapaLeafletInstance) {
         mapaLeafletInstance._evitarFitBoundsTrasMarcar = true;
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        encolarAccionMapaOffline({
+          tipo: 'ubicacion_bodega',
+          bodegaId,
+          lat: latFija,
+          lng: lngFija,
+          origenTexto
+        });
       }
 
       await persistirCambios(
@@ -5573,7 +5830,7 @@
 
         if (origenLatLng) {
           L.polyline(puntos, {
-            color: '#1F6347',
+            color: '#3B2316',
             weight: 5,
             opacity: 0.88,
             dashArray: '8, 8'
@@ -6199,18 +6456,19 @@
       const mensaje = [
         `Hola ${cli.encargado || cli.nombre}, le saludamos de *La Colmena*.`,
         `Bodega: *${cli.nombre}* (${cli.zona || 'Ruta'})`,
-        `Saldo pendiente por cobrar: *${formatearMoneda(res.deudaPendiente)}*`,
         ``,
         `Detalle de ítems:`,
         detalleTexto,
         ``,
-        `Datos para Pago Móvil / Transferencia:`,
-        `Banco: [Indicar banco]`,
-        `Teléfono: [Indicar teléfono]`,
-        `Cédula / RIF: [Indicar documento]`,
-        `Titular: La Colmena`,
+        `Monto final de deuda: *${formatearMoneda(res.deudaPendiente)}*`,
         ``,
-        `¡Muchas gracias por su compra!`
+        `Acá el pago móvil:`,
+        ``,
+        `0102`,
+        `25102144`,
+        `04124343646`,
+        ``,
+        `Al realizar el pago por favor pasar el capture. !!Muchas gracias!!`
       ].join('\n');
 
       const txtEl = document.getElementById('textoMensajeWhatsApp');
