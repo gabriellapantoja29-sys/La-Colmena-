@@ -242,18 +242,18 @@
     input, select, textarea { font-family: inherit; }
 
     #mapaGeneralLeaflet {
-      height: 70vh;
-      min-height: 540px;
-      max-height: 780px;
+      height: 82vh;
+      min-height: 650px;
+      max-height: 960px;
       width: 100%;
       z-index: 10;
-      background-color: #1A2230;
+      background-color: #EFEAE1;
     }
     @media (min-width: 768px) {
       #mapaGeneralLeaflet {
-        height: 74vh;
-        min-height: 640px;
-        max-height: 860px;
+        height: 85vh;
+        min-height: 740px;
+        max-height: 1040px;
       }
     }
     .leaflet-container .leaflet-tile-pane img.leaflet-tile {
@@ -5546,7 +5546,8 @@
 
     const TILE_CACHE_DB_NAME = 'la_colmena_map_tiles_v1';
     const TILE_CACHE_STORE = 'tiles';
-    const TILE_MEM_CACHE = new Map();
+    const TILE_BLOB_CACHE = new Map();
+    const TILE_URL_CACHE = new Map();
     let tileDbPromise = null;
 
     function abrirCacheTilesDB() {
@@ -5571,7 +5572,7 @@
     }
 
     async function leerTileCacheado(key) {
-      if (TILE_MEM_CACHE.has(key)) return TILE_MEM_CACHE.get(key);
+      if (TILE_BLOB_CACHE.has(key)) return TILE_BLOB_CACHE.get(key);
       const db = await abrirCacheTilesDB();
       if (!db) return null;
       return new Promise((resolve) => {
@@ -5581,7 +5582,7 @@
           const req = store.get(key);
           req.onsuccess = () => {
             const val = req.result || null;
-            if (val) TILE_MEM_CACHE.set(key, val);
+            if (val) TILE_BLOB_CACHE.set(key, val);
             resolve(val);
           };
           req.onerror = () => resolve(null);
@@ -5593,6 +5594,7 @@
 
     async function guardarTileCacheado(key, blob) {
       if (!blob) return;
+      TILE_BLOB_CACHE.set(key, blob);
       try {
         const db = await abrirCacheTilesDB();
         if (!db) return;
@@ -5601,31 +5603,39 @@
       } catch (e) {}
     }
 
+    function obtenerObjectUrlTile(key, blob) {
+      if (TILE_URL_CACHE.has(key)) return TILE_URL_CACHE.get(key);
+      const objUrl = URL.createObjectURL(blob);
+      TILE_URL_CACHE.set(key, objUrl);
+      return objUrl;
+    }
+
     function crearCapaCacheable(layerKey, urlTemplate, options = {}) {
       if (typeof L === 'undefined') return null;
       const CacheableTileLayer = L.TileLayer.extend({
         createTile: function (coords, done) {
           const tile = document.createElement('img');
           tile.alt = '';
+          tile.decoding = 'async';
           tile.setAttribute('role', 'presentation');
           const url = this.getTileUrl(coords);
           const cacheKey = `${layerKey}_${coords.z}_${coords.x}_${coords.y}`;
-          let createdObjectUrl = null;
 
-          const cleanupUrl = () => {
-            if (createdObjectUrl) {
-              setTimeout(() => {
-                try { URL.revokeObjectURL(createdObjectUrl); } catch (e) {}
-              }, 4000);
+          if (TILE_BLOB_CACHE.has(cacheKey)) {
+            const cachedMemBlob = TILE_BLOB_CACHE.get(cacheKey);
+            if (cachedMemBlob instanceof Blob && cachedMemBlob.size > 0) {
+              tile.onload = () => done(null, tile);
+              tile.onerror = () => done(null, tile);
+              tile.src = obtenerObjectUrlTile(cacheKey, cachedMemBlob);
+              return tile;
             }
-          };
+          }
 
           leerTileCacheado(cacheKey).then(async (cachedBlob) => {
             if (cachedBlob instanceof Blob && cachedBlob.size > 0) {
-              createdObjectUrl = URL.createObjectURL(cachedBlob);
-              tile.onload = () => { cleanupUrl(); done(null, tile); };
-              tile.onerror = () => { cleanupUrl(); done(null, tile); };
-              tile.src = createdObjectUrl;
+              tile.onload = () => done(null, tile);
+              tile.onerror = () => done(null, tile);
+              tile.src = obtenerObjectUrlTile(cacheKey, cachedBlob);
               return;
             }
 
@@ -5645,10 +5655,9 @@
               const blob = await resp.blob();
               if (blob && blob.size > 0) {
                 guardarTileCacheado(cacheKey, blob);
-                createdObjectUrl = URL.createObjectURL(blob);
-                tile.onload = () => { cleanupUrl(); done(null, tile); };
-                tile.onerror = () => { cleanupUrl(); done(null, tile); };
-                tile.src = createdObjectUrl;
+                tile.onload = () => done(null, tile);
+                tile.onerror = () => done(null, tile);
+                tile.src = obtenerObjectUrlTile(cacheKey, blob);
               } else {
                 done(null, tile);
               }
@@ -5670,6 +5679,9 @@
       return new CacheableTileLayer(urlTemplate, {
         maxZoom: 20,
         maxNativeZoom: 19,
+        keepBuffer: 4,
+        updateWhenIdle: false,
+        updateWhenZooming: false,
         crossOrigin: true,
         ...options
       });
@@ -5761,18 +5773,92 @@
           attribution: '&copy; Esri World Imagery'
         });
 
+        const CapaSinInternetGrid = L.GridLayer.extend({
+          createTile: function (coords) {
+            const tile = document.createElement('canvas');
+            const size = this.getTileSize();
+            tile.width = size.x;
+            tile.height = size.y;
+            const ctx = tile.getContext('2d');
+            if (!ctx) return tile;
+
+            ctx.fillStyle = '#F4EFE6';
+            ctx.fillRect(0, 0, size.x, size.y);
+
+            ctx.fillStyle = '#EAE2D3';
+            const step = size.x / 4;
+            for (let gx = 0; gx < 4; gx++) {
+              for (let gy = 0; gy < 4; gy++) {
+                if ((gx + gy) % 2 === 0) {
+                  ctx.fillRect(gx * step + 3, gy * step + 3, step - 6, step - 6);
+                }
+              }
+            }
+
+            ctx.strokeStyle = '#D6CBB8';
+            ctx.lineWidth = 1;
+            for (let i = 1; i < 4; i++) {
+              ctx.beginPath();
+              ctx.moveTo(i * step, 0);
+              ctx.lineTo(i * step, size.y);
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.moveTo(0, i * step);
+              ctx.lineTo(size.x, i * step);
+              ctx.stroke();
+            }
+
+            ctx.strokeStyle = '#C7B69B';
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(0, size.y * 0.5);
+            ctx.lineTo(size.x, size.y * 0.5);
+            ctx.moveTo(size.x * 0.5, 0);
+            ctx.lineTo(size.x * 0.5, size.y);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#DFD5C5';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(0.5, 0.5, size.x - 1, size.y - 1);
+
+            ctx.fillStyle = 'rgba(99, 58, 41, 0.55)';
+            ctx.font = 'bold 10px system-ui, sans-serif';
+            ctx.fillText(`Z${coords.z} · ${coords.x},${coords.y}`, 8, 16);
+
+            return tile;
+          }
+        });
+
+        const gridOfflineBase = new CapaSinInternetGrid({ maxZoom: 20, tileSize: 256, keepBuffer: 4 });
+        const cacheOfflineOverlay = crearCapaCacheable('osm_nitido', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: 'Modo Sin Internet · Caché local',
+          opacity: 0.92
+        });
+
         const CapaSinInternetRuta = L.Layer.extend({
           onAdd: function (map) {
             this._map = map;
+            this._grid = gridOfflineBase;
+            this._cached = cacheOfflineOverlay;
+            map.addLayer(this._grid);
+            if (this._cached) map.addLayer(this._cached);
+
             this._hud = L.control({ position: 'bottomleft' });
             this._hud.onAdd = function () {
               const div = L.DomUtil.create('div', 'colmena-recorrido-hud');
-              div.innerHTML = 'Sin Internet · Ruta y Bodegas visibles';
+              div.innerHTML = 'Modo Sin Internet · Cuadrícula + Caché + Bodegas';
               return div;
             };
             this._hud.addTo(map);
           },
           onRemove: function (map) {
+            if (this._cached && map.hasLayer(this._cached)) {
+              map.removeLayer(this._cached);
+            }
+            if (this._grid && map.hasLayer(this._grid)) {
+              map.removeLayer(this._grid);
+            }
             if (this._hud) {
               map.removeControl(this._hud);
               this._hud = null;
@@ -6401,13 +6487,20 @@
 
     function renderTodo() {
       renderKPIs();
-      renderListaClientes();
-      renderRutasCatalogo();
-      renderProductosCatalogo();
-      renderInventarioSemanal();
-      renderVentasPorFecha();
-      renderHistorialModificaciones();
-      if (vistaActual === 'mapa') {
+      poblarSelectoresZona();
+      if (vistaActual === 'clientes') {
+        renderListaClientes();
+      } else if (vistaActual === 'rutas') {
+        renderRutasCatalogo();
+      } else if (vistaActual === 'productos') {
+        renderProductosCatalogo();
+      } else if (vistaActual === 'stock') {
+        renderInventarioSemanal();
+      } else if (vistaActual === 'ventas-fecha') {
+        renderVentasPorFecha();
+      } else if (vistaActual === 'historial') {
+        renderHistorialModificaciones();
+      } else if (vistaActual === 'mapa') {
         renderMapaYListaGPS();
       }
     }
