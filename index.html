@@ -6599,8 +6599,7 @@
         : '• Cuenta al día / Sin ítems pendientes';
 
       const mensaje = [
-        `Hola${cli.encargado ? ' ' + cli.encargado : ''}, le saludamos de *La Colmena*.`,
-        `Bodega: *${cli.nombre}* (${cli.zona || 'Ruta'})`,
+        `Hola ${cli.encargado || cli.nombre}, le saludamos de *La Colmena*.`,
         ``,
         `Detalle de ítems:`,
         detalleTexto,
