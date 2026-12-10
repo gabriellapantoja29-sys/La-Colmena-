@@ -242,41 +242,23 @@
     input, select, textarea { font-family: inherit; }
 
     #mapaGeneralLeaflet {
-      height: 78vh;
-      min-height: 640px;
-      max-height: 920px;
+      height: 70vh;
+      min-height: 540px;
+      max-height: 780px;
       width: 100%;
       z-index: 10;
       background-color: #1A2230;
     }
     @media (min-width: 768px) {
       #mapaGeneralLeaflet {
-        height: 82vh;
-        min-height: 740px;
-        max-height: 1020px;
+        height: 74vh;
+        min-height: 640px;
+        max-height: 860px;
       }
-    }
-    .colmena-recorrido-hud {
-      background: rgba(255, 253, 249, 0.94);
-      color: #2E1A12;
-      border: 1px solid #D7BFB0;
-      border-radius: 12px;
-      padding: 6px 10px;
-      font-size: 11px;
-      font-weight: 700;
-      box-shadow: 0 3px 10px rgba(31, 17, 11, 0.16);
-      line-height: 1.35;
-    }
-    html.dark-mode .colmena-recorrido-hud {
-      background: rgba(33, 21, 16, 0.94);
-      color: #F6EDE6;
-      border-color: #4F3428;
     }
     .leaflet-container .leaflet-tile-pane img.leaflet-tile {
       image-rendering: auto;
-    }
-    .leaflet-container .leaflet-tile-pane img.leaflet-tile.colmena-tile-dark {
-      filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(105%);
+      filter: none !important;
     }
     .leaflet-container {
       background: #EAE5DC;
@@ -404,6 +386,51 @@
     html.dark-mode #tablaVentasSemanaMesStock [data-action="toggle-semana-stock"]:hover {
       background-color: #2C1C15 !important;
     }
+  
+    .leaflet-container .leaflet-tile-pane img.leaflet-tile {
+      image-rendering: -webkit-optimize-contrast;
+      image-rendering: crisp-edges;
+      image-rendering: auto;
+      opacity: 1 !important;
+    }
+    .leaflet-control-layers {
+      border-radius: 14px !important;
+      border: 1px solid #D7BFB0 !important;
+      background: rgba(255, 253, 249, 0.97) !important;
+      color: #2E1A12 !important;
+      box-shadow: 0 6px 18px rgba(31, 17, 11, 0.18) !important;
+      padding: 6px 10px !important;
+    }
+    .leaflet-control-layers-base label {
+      display: flex !important;
+      align-items: center !important;
+      gap: 7px !important;
+      padding: 4px 2px !important;
+      margin: 0 !important;
+      font-size: 12px !important;
+      font-weight: 700 !important;
+      color: #2E1A12 !important;
+      cursor: pointer !important;
+    }
+    .leaflet-control-layers-selector {
+      margin: 0 !important;
+      accent-color: #2563EB;
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .colmena-recorrido-hud {
+      background: rgba(255, 253, 249, 0.95);
+      color: #2E1A12;
+      border: 1px solid #D7BFB0;
+      border-radius: 12px;
+      padding: 6px 10px;
+      font-size: 11px;
+      font-weight: 800;
+      box-shadow: 0 3px 10px rgba(31, 17, 11, 0.16);
+      line-height: 1.35;
+    }
+
   </style>
 
   <script>
@@ -1889,7 +1916,6 @@
         productos: [],
         rutas: [],
         ubicacionesUsuarios: {},
-        historialRecorrido: [],
         inventarioSemanal: {
           fechaInicio: '',
           nota: '',
@@ -2163,30 +2189,6 @@
         }
       });
       limpio.ubicacionesUsuarios = ubNorm;
-
-      const histRecRaw = Array.isArray(raw.historialRecorrido) ? raw.historialRecorrido : [];
-      const histRecNorm = [];
-      const vistosRec = new Set();
-      histRecRaw.forEach((pt) => {
-        if (!pt || typeof pt !== 'object') return;
-        const la = parseFloat(pt.lat);
-        const ln = parseFloat(pt.lng);
-        if (!Number.isFinite(la) || !Number.isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) return;
-        const latF = Number(la.toFixed(6));
-        const lngF = Number(ln.toFixed(6));
-        const usr = String(pt.usuario || 'Modo Local');
-        const fch = String(pt.fecha || obtenerFechaHoraActual());
-        const keyRec = `${latF}_${lngF}_${usr}`;
-        if (vistosRec.has(keyRec)) return;
-        vistosRec.add(keyRec);
-        histRecNorm.push({
-          lat: latF,
-          lng: lngF,
-          usuario: usr,
-          fecha: fch
-        });
-      });
-      limpio.historialRecorrido = histRecNorm.slice(-400);
 
       const invRaw = raw.inventarioSemanal && typeof raw.inventarioSemanal === 'object' ? raw.inventarioSemanal : {};
       const cantNorm = {};
@@ -2514,24 +2516,6 @@
         ...(local.ubicacionesUsuarios || {})
       };
 
-      const recMap = new Map();
-      [...(nube.historialRecorrido || []), ...(local.historialRecorrido || [])].forEach((pt) => {
-        if (!pt) return;
-        const la = parseFloat(pt.lat);
-        const ln = parseFloat(pt.lng);
-        if (!Number.isFinite(la) || !Number.isFinite(ln)) return;
-        const k = `${Number(la.toFixed(6))}_${Number(ln.toFixed(6))}_${String(pt.usuario || '')}`;
-        if (!recMap.has(k)) {
-          recMap.set(k, {
-            lat: Number(la.toFixed(6)),
-            lng: Number(ln.toFixed(6)),
-            usuario: String(pt.usuario || 'Modo Local'),
-            fecha: String(pt.fecha || obtenerFechaHoraActual())
-          });
-        }
-      });
-      const historialRecorridoCombinado = Array.from(recMap.values()).slice(-400);
-
       const invBase = tsLocal >= tsNube ? local.inventarioSemanal : nube.inventarioSemanal;
       const invOtro = tsLocal >= tsNube ? nube.inventarioSemanal : local.inventarioSemanal;
       const invCombinado = {
@@ -2550,7 +2534,6 @@
         productos: Array.from(prodMap.values()),
         rutas: Array.from(rutasMap.values()),
         ubicacionesUsuarios: ubCombinadas,
-        historialRecorrido: historialRecorridoCombinado,
         inventarioSemanal: invCombinado,
         eliminaciones: elimCombinadas,
         updatedAt: Math.max(tsNube, tsLocal, Date.now())
@@ -2634,7 +2617,6 @@
             productos: combinado.productos,
             rutas: combinado.rutas || [],
             ubicacionesUsuarios: combinado.ubicacionesUsuarios || {},
-            historialRecorrido: combinado.historialRecorrido || [],
             inventarioSemanal: combinado.inventarioSemanal || { fechaInicio: '', nota: '', cantidades: {}, actualizadoPor: '', actualizadoEn: '' },
             eliminaciones: combinado.eliminaciones || { ventas: {}, items: {} },
             updatedAt: combinado.updatedAt
@@ -3768,9 +3750,6 @@
           }],
           ventas: []
         };
-        if (marcadoAutomatico) {
-          registrarPuntoRecorrido(latParsed, lngParsed, actor);
-        }
         estadoApp.clientes.unshift(nuevo);
         clienteExpandidoId = nuevo.id;
         cancelarFormCliente();
@@ -5194,37 +5173,9 @@
       }
     }
 
-    function registrarPuntoRecorrido(lat, lng, usuarioNombre = null) {
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-      const latF = Number(Number(lat).toFixed(6));
-      const lngF = Number(Number(lng).toFixed(6));
-      const usr = usuarioNombre || (usuarioActual?.email || 'Modo Local');
-      const ahora = obtenerFechaHoraActual();
-
-      if (!Array.isArray(estadoApp.historialRecorrido)) {
-        estadoApp.historialRecorrido = [];
-      }
-      const ultimo = estadoApp.historialRecorrido[estadoApp.historialRecorrido.length - 1];
-      if (ultimo) {
-        const distMetros = calcularDistanciaKm(ultimo.lat, ultimo.lng, latF, lngF) * 1000;
-        if (distMetros < 8 && String(ultimo.usuario) === String(usr)) {
-          return;
-        }
-      }
-      estadoApp.historialRecorrido.push({
-        lat: latF,
-        lng: lngF,
-        usuario: usr,
-        fecha: ahora
-      });
-      if (estadoApp.historialRecorrido.length > 400) {
-        estadoApp.historialRecorrido = estadoApp.historialRecorrido.slice(-400);
-      }
-    }
-
-    async function marcarBodegaEnCoordenadas(lat, lng, origenTexto = 'en el mapa', clienteIdForzado = null) {
+    async function marcarBodegaEnCoordenadas(lat, lng, origenTexto = 'en el mapa') {
       const sel = document.getElementById('selectBodegaMarcarMapa');
-      const cliId = (clienteIdForzado || sel?.value || '').trim();
+      const cliId = (sel?.value || '').trim();
       if (!cliId) {
         mostrarToast('Selecciona primero una bodega en la lista para marcar su ubicación.', 'error');
         return;
@@ -5238,30 +5189,12 @@
 
       const latFija = Number(Number(lat).toFixed(6));
       const lngFija = Number(Number(lng).toFixed(6));
-      const yaTeníaUbicacion = Number.isFinite(cli.lat) && Number.isFinite(cli.lng);
-
-      if (yaTeníaUbicacion) {
-        const autorizaCambio = window.confirm(
-          `La bodega "${cli.nombre}" ya tiene una ubicación marcada (${Number(cli.lat).toFixed(5)}, ${Number(cli.lng).toFixed(5)}). ¿Deseas cambiar su ubicación a (${latFija}, ${lngFija})?`
-        );
-        if (!autorizaCambio) {
-          mostrarToast('Cambio de ubicación cancelado. Se conservó la ubicación anterior.', 'info');
-          return;
-        }
-      }
-
       cli.lat = latFija;
       cli.lng = lngFija;
       cli.linkUbicacion = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(latFija + ',' + lngFija)}`;
-      registrarPuntoRecorrido(latFija, lngFija, usuarioActual?.email || 'Modo Local');
-      registrarBitacoraCliente(
-        cli,
-        yaTeníaUbicacion
-          ? `Cambió ubicación en el mapa a (${latFija}, ${lngFija}) ${origenTexto}`
-          : `Marcó ubicación en el mapa (${latFija}, ${lngFija}) ${origenTexto}`
-      );
+      registrarBitacoraCliente(cli, `Marcó ubicación en el mapa (${latFija}, ${lngFija}) ${origenTexto}`);
 
-      await persistirCambios(`Ubicación marcada para "${cli.nombre}" (${latFija}, ${lngFija}) y guardada en su ficha.`);
+      await persistirCambios(`Ubicación marcada para "${cli.nombre}" (${latFija}, ${lngFija}).`);
       poblarSelectorBodegasMapa();
       const selDespues = document.getElementById('selectBodegaMarcarMapa');
       if (selDespues) selDespues.value = cli.id;
@@ -5545,50 +5478,27 @@
       capaUsuariosLeaflet.clearLayers();
 
       const ubMap = estadoApp.ubicacionesUsuarios || {};
-      const actualActor = usuarioActual?.email || 'Modo Local';
-      const actualKey = actualActor.toLowerCase();
-
-      if (ubicacionUsuarioActual && Number.isFinite(ubicacionUsuarioActual.lat) && Number.isFinite(ubicacionUsuarioActual.lng)) {
-        const yaEstaEnMap = ubMap[actualKey];
-        if (!yaEstaEnMap) {
-          L.circleMarker([ubicacionUsuarioActual.lat, ubicacionUsuarioActual.lng], {
-            radius: 9,
-            fillColor: '#287D5A',
-            color: '#FFFDF9',
-            weight: 3,
-            opacity: 1,
-            fillOpacity: 0.95
-          })
-            .addTo(capaUsuariosLeaflet)
-            .bindPopup(`
-              <div style="font-size:12px;line-height:1.35;">
-                <strong>${escaparHTML(actualActor)} (Tú)</strong><br/>
-                <span style="color:#1F6347;font-weight:700;">Ubicación actual en ruta</span>
-              </div>
-            `);
-        }
-      }
+      const actualKey = (usuarioActual?.email || 'Modo Local').toLowerCase();
 
       Object.entries(ubMap).forEach(([clave, info]) => {
-        if (!info) return;
+        if (!info || clave.toLowerCase() === actualKey) return;
         const latU = parseFloat(info.lat);
         const lngU = parseFloat(info.lng);
         if (!Number.isFinite(latU) || !Number.isFinite(lngU)) return;
-        const esUsuarioActual = clave.toLowerCase() === actualKey;
 
         L.circleMarker([latU, lngU], {
-          radius: esUsuarioActual ? 9 : 8,
-          fillColor: esUsuarioActual ? '#287D5A' : '#B56E1E',
+          radius: 8,
+          fillColor: '#B56E1E',
           color: '#FFFDF9',
-          weight: esUsuarioActual ? 3 : 2.5,
+          weight: 2.5,
           opacity: 1,
-          fillOpacity: 0.94
+          fillOpacity: 0.92
         })
           .addTo(capaUsuariosLeaflet)
           .bindPopup(`
             <div style="font-size:12px;line-height:1.35;">
-              <strong>${escaparHTML(info.usuario || clave)}${esUsuarioActual ? ' (Tú)' : ''}</strong><br/>
-              <span style="color:${esUsuarioActual ? '#1F6347' : '#633A29'};font-weight:700;">Ubicación actual del usuario</span><br/>
+              <strong>${escaparHTML(info.usuario || clave)}</strong><br/>
+              <span style="color:#633A29;">Ubicación activa en ruta</span><br/>
               <span style="font-size:10px;color:#824E38;">${escaparHTML(info.actualizadoEn || '')}</span>
             </div>
           `);
@@ -5621,9 +5531,7 @@
             lng: Number(lng.toFixed(6)),
             actualizadoEn: obtenerFechaHoraActual()
           };
-          registrarPuntoRecorrido(lat, lng, actor);
           renderUbicacionesUsuariosEnMapa();
-          renderCapaRecorridoOfflineSiAplica();
           await persistirCambios('Mapa centrado en tu ubicación actual.');
           if (bodegaRutaSeleccionadaId) {
             trazarRutaEnLaApp(false);
@@ -5817,20 +5725,6 @@
     window.__laColmenaEliminarPin = eliminarUbicacionBodegaDesdePin;
     window.__laColmenaRutaDesdePin = trazarRutaDesdeMiUbicacionHastaBodega;
 
-    function renderCapaRecorridoOfflineSiAplica() {
-      const pts = Array.isArray(estadoApp.historialRecorrido) ? estadoApp.historialRecorrido : [];
-      const hud = document.getElementById('hudRecorridoMapa');
-      if (hud) {
-        const sinRed = typeof navigator !== 'undefined' && navigator.onLine === false;
-        hud.textContent = `${sinRed ? 'Modo Sin Internet · ' : ''}Recorrido guardado: ${pts.length} ${pts.length === 1 ? 'punto' : 'puntos'}`;
-      }
-      if (window.__laColmenaCapaOffline && typeof window.__laColmenaCapaOffline.redraw === 'function') {
-        try {
-          window.__laColmenaCapaOffline.redraw();
-        } catch (e) {}
-      }
-    }
-
     function inicializarMapaLeafletSiExiste() {
       const divMapa = document.getElementById('mapaGeneralLeaflet');
       if (!divMapa || typeof L === 'undefined') return null;
@@ -5841,24 +5735,11 @@
           maxZoom: 20
         }).setView([10.1869, -67.4569], 13);
 
-        const capaNitidaCalles = crearCapaCacheable('osm_nitido', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap'
+        const capaCallesNitidasGoogle = crearCapaCacheable('google_street', 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
+          attribution: '&copy; Google Maps'
         });
 
-        const capaCallesClaras = crearCapaCacheable('esri_street', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri'
-        });
-
-        const capaCallesOscuras = crearCapaCacheable('osm_hot', 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap',
-          className: 'colmena-tile-dark'
-        });
-
-        const capaSoloCalles = crearCapaCacheable('esri_topo', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri Topo'
-        });
-
-        const capaSatelite = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        const capaSateliteBase = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
           attribution: '&copy; Esri World Imagery'
         });
 
@@ -5866,203 +5747,58 @@
           attribution: '&copy; Esri'
         });
 
-        const grupoSateliteConCalles = L.layerGroup([capaSatelite, capaNombresSatelite]);
+        const grupoHibridoSateliteCalles = L.layerGroup([capaSateliteBase, capaNombresSatelite]);
 
-        const OfflineRecorridoLayer = L.GridLayer.extend({
-          createTile: function (coords, done) {
-            const tile = document.createElement('canvas');
-            const size = this.getTileSize();
-            tile.width = size.x;
-            tile.height = size.y;
-            const ctx = tile.getContext('2d');
-            if (!ctx) {
-              if (done) done(null, tile);
-              return tile;
-            }
-
-            const zoom = coords.z;
-            const nwPoint = coords.multiplyBy(size.x);
-            const sePoint = nwPoint.add(size);
-            const nwLatLng = mapaLeafletInstance.unproject(nwPoint, zoom);
-            const seLatLng = mapaLeafletInstance.unproject(sePoint, zoom);
-
-            const latMax = Math.max(nwLatLng.lat, seLatLng.lat);
-            const latMin = Math.min(nwLatLng.lat, seLatLng.lat);
-            const lngMin = Math.min(nwLatLng.lng, seLatLng.lng);
-            const lngMax = Math.max(nwLatLng.lng, seLatLng.lng);
-
-            const pintarCapaVectorial = (tieneMapaCacheado) => {
-              if (!tieneMapaCacheado) {
-                ctx.fillStyle = '#1E1612';
-                ctx.fillRect(0, 0, size.x, size.y);
-                ctx.strokeStyle = 'rgba(215, 191, 176, 0.16)';
-                ctx.lineWidth = 1;
-                ctx.strokeRect(0.5, 0.5, size.x - 1, size.y - 1);
-                ctx.beginPath();
-                ctx.moveTo(size.x / 2, 0);
-                ctx.lineTo(size.x / 2, size.y);
-                ctx.moveTo(0, size.y / 2);
-                ctx.lineTo(size.x, size.y / 2);
-                ctx.stroke();
-              }
-
-              const bodegas = (Array.isArray(estadoApp.clientes) ? estadoApp.clientes : [])
-                .filter((c) => c && Number.isFinite(parseFloat(c.lat)) && Number.isFinite(parseFloat(c.lng)))
-                .map((c) => ({
-                  nombre: c.nombre || '',
-                  lat: parseFloat(c.lat),
-                  lng: parseFloat(c.lng),
-                  deuda: calcularResumenCliente(c).deudaPendiente
-                }))
-                .filter((b) => b.lat <= latMax && b.lat >= latMin && b.lng >= lngMin && b.lng <= lngMax);
-
-              if (bodegas.length > 1) {
-                ctx.save();
-                ctx.strokeStyle = tieneMapaCacheado ? 'rgba(40, 125, 90, 0.75)' : 'rgba(53, 155, 112, 0.65)';
-                ctx.lineWidth = 2.5;
-                ctx.setLineDash([6, 5]);
-                ctx.beginPath();
-                bodegas.forEach((b, idx) => {
-                  const pt = mapaLeafletInstance.project([b.lat, b.lng], zoom);
-                  const x = pt.x - nwPoint.x;
-                  const y = pt.y - nwPoint.y;
-                  if (idx === 0) ctx.moveTo(x, y);
-                  else ctx.lineTo(x, y);
-                });
-                ctx.stroke();
-                ctx.restore();
-              }
-
-              const puntos = Array.isArray(estadoApp.historialRecorrido) ? estadoApp.historialRecorrido : [];
-              const ptsEnTile = puntos
-                .filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng) && p.lat <= latMax && p.lat >= latMin && p.lng >= lngMin && p.lng <= lngMax)
-                .map((p) => {
-                  const ptMapa = mapaLeafletInstance.project([p.lat, p.lng], zoom);
-                  return {
-                    x: ptMapa.x - nwPoint.x,
-                    y: ptMapa.y - nwPoint.y
-                  };
-                });
-
-              if (ptsEnTile.length > 1) {
-                ctx.strokeStyle = '#359B70';
-                ctx.lineWidth = 3.5;
-                ctx.beginPath();
-                ptsEnTile.forEach((pt, idx) => {
-                  if (idx === 0) ctx.moveTo(pt.x, pt.y);
-                  else ctx.lineTo(pt.x, pt.y);
-                });
-                ctx.stroke();
-              }
-
-              ptsEnTile.forEach((pt) => {
-                ctx.fillStyle = '#F6BC6E';
-                ctx.beginPath();
-                ctx.arc(pt.x, pt.y, 4.5, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#FFFDF9';
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-              });
-
-              bodegas.forEach((b) => {
-                const ptMapa = mapaLeafletInstance.project([b.lat, b.lng], zoom);
-                const x = ptMapa.x - nwPoint.x;
-                const y = ptMapa.y - nwPoint.y;
-                ctx.fillStyle = b.deuda > 0.005 ? '#BE4D31' : '#287D5A';
-                ctx.beginPath();
-                ctx.arc(x, y, 5, 0, Math.PI * 2);
-                ctx.fill();
-                ctx.strokeStyle = '#FFFDF9';
-                ctx.lineWidth = 1.5;
-                ctx.stroke();
-              });
-
-              if (!tieneMapaCacheado) {
-                ctx.fillStyle = 'rgba(255, 253, 249, 0.72)';
-                ctx.font = 'bold 10px system-ui, sans-serif';
-                ctx.fillText(`OFFLINE · z${zoom} (${bodegas.length} bod · ${ptsEnTile.length} pts)`, 8, 14);
-              }
-            };
-
-            const clavesCache = [
-              `osm_nitido_${zoom}_${coords.x}_${coords.y}`,
-              `esri_street_${zoom}_${coords.x}_${coords.y}`,
-              `esri_sat_${zoom}_${coords.x}_${coords.y}`,
-              `esri_topo_${zoom}_${coords.x}_${coords.y}`
-            ];
-
-            (async () => {
-              let blobEncontrado = null;
-              for (let i = 0; i < clavesCache.length; i++) {
-                const b = await leerTileCacheado(clavesCache[i]);
-                if (b instanceof Blob && b.size > 0) {
-                  blobEncontrado = b;
-                  break;
-                }
-              }
-
-              if (blobEncontrado) {
-                const img = new Image();
-                const objUrl = URL.createObjectURL(blobEncontrado);
-                img.onload = () => {
-                  ctx.drawImage(img, 0, 0, size.x, size.y);
-                  try { URL.revokeObjectURL(objUrl); } catch (e) {}
-                  pintarCapaVectorial(true);
-                  if (done) done(null, tile);
-                };
-                img.onerror = () => {
-                  try { URL.revokeObjectURL(objUrl); } catch (e) {}
-                  pintarCapaVectorial(false);
-                  if (done) done(null, tile);
-                };
-                img.src = objUrl;
-              } else {
-                pintarCapaVectorial(false);
-                if (done) done(null, tile);
-              }
-            })();
-
-            return tile;
-          }
+        const capaCallesEsri = crearCapaCacheable('esri_street', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri'
         });
 
-        const capaSinInternetRecorrido = new OfflineRecorridoLayer({ tileSize: 256 });
+        const capaCallesOSM = crearCapaCacheable('osm_nitido', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap'
+        });
 
-        const esSinConexionAhora = typeof navigator !== 'undefined' && navigator.onLine === false;
-        if (esSinConexionAhora) {
-          capaSinInternetRecorrido.addTo(mapaLeafletInstance);
+        const capaSateliteEsri = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: '&copy; Esri World Imagery'
+        });
+
+        const CapaSinInternetRuta = L.Layer.extend({
+          onAdd: function (map) {
+            this._map = map;
+            this._hud = L.control({ position: 'bottomleft' });
+            this._hud.onAdd = function () {
+              const div = L.DomUtil.create('div', 'colmena-recorrido-hud');
+              div.innerHTML = 'Sin Internet · Ruta y Bodegas visibles';
+              return div;
+            };
+            this._hud.addTo(map);
+          },
+          onRemove: function (map) {
+            if (this._hud) {
+              map.removeControl(this._hud);
+              this._hud = null;
+            }
+          }
+        });
+        const capaSinInternetVerRuta = new CapaSinInternetRuta();
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          capaSinInternetVerRuta.addTo(mapaLeafletInstance);
         } else {
-          capaNitidaCalles.addTo(mapaLeafletInstance);
+          capaCallesOSM.addTo(mapaLeafletInstance);
         }
 
-        const controlCapas = L.control.layers(
+        L.control.layers(
           {
-            'Nítido (Calles + Detalle)': capaNitidaCalles,
-            'Satélite + Calles': grupoSateliteConCalles,
-            'Calles Claras': capaCallesClaras,
-            'Calles Oscuras': capaCallesOscuras,
-            'Solo Calles': capaSoloCalles,
-            'Solo Sin Internet (Recorrido)': capaSinInternetRecorrido
+            'Calles Nítidas (Google)': capaCallesNitidasGoogle,
+            'Híbrido Satélite + Calles': grupoHibridoSateliteCalles,
+            'Calles Esri': capaCallesEsri,
+            'Calles OSM': capaCallesOSM,
+            'Satélite (Esri)': capaSateliteEsri,
+            'Sin Internet (Ver Ruta)': capaSinInternetVerRuta
           },
           null,
           { position: 'topright', collapsed: false }
         ).addTo(mapaLeafletInstance);
-
-        const hudRecorrido = L.control({ position: 'bottomleft' });
-        hudRecorrido.onAdd = function () {
-          const div = L.DomUtil.create('div', 'colmena-recorrido-hud');
-          div.id = 'hudRecorridoMapa';
-          div.textContent = 'Recorrido guardado: 0 puntos';
-          return div;
-        };
-        hudRecorrido.addTo(mapaLeafletInstance);
-
-        mapaLeafletInstance.on('baselayerchange', (e) => {
-          if (e && e.layer === capaSinInternetRecorrido) {
-            renderCapaRecorridoOfflineSiAplica();
-          }
-        });
 
         capaMarcadoresLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
         capaUsuariosLeaflet = L.layerGroup().addTo(mapaLeafletInstance);
@@ -6073,8 +5809,6 @@
           if (!ev || !ev.latlng) return;
           await marcarBodegaEnCoordenadas(ev.latlng.lat, ev.latlng.lng, 'tocando el mapa');
         });
-
-        window.__laColmenaCapaOffline = capaSinInternetRecorrido;
       }
 
       setTimeout(() => {
@@ -6111,54 +5845,35 @@
         conCoords.forEach((c) => {
           const res = calcularResumenCliente(c);
           const tieneDeuda = res.deudaPendiente > 0.005;
-          const origLat = Number(c.lat);
-          const origLng = Number(c.lng);
 
-          const marker = L.marker([origLat, origLng], {
-            icon: crearIconoPinBodega(tieneDeuda),
-            draggable: true
-          });
-
-          marker.on('dragend', async (ev) => {
-            const nuevaPos = ev?.target?.getLatLng();
-            if (!nuevaPos || !Number.isFinite(nuevaPos.lat) || !Number.isFinite(nuevaPos.lng)) return;
-            const autoriza = window.confirm(
-              `¿Realmente deseas cambiar la ubicación de "${c.nombre}" a (${nuevaPos.lat.toFixed(5)}, ${nuevaPos.lng.toFixed(5)})?`
-            );
-            if (!autoriza) {
-              marker.setLatLng([origLat, origLng]);
-              mostrarToast('Movimiento del pin cancelado.', 'info');
-              return;
-            }
-            const selBod = document.getElementById('selectBodegaMarcarMapa');
-            if (selBod) selBod.value = c.id;
-            await marcarBodegaEnCoordenadas(nuevaPos.lat, nuevaPos.lng, 'arrastrando el pin', c.id);
+          const marker = L.marker([c.lat, c.lng], {
+            icon: crearIconoPinBodega(tieneDeuda)
           });
 
           const cliIdEsc = escaparHTML(c.id);
           marker.bindPopup(`
-            <div style="min-width:205px;font-size:12px;line-height:1.4;">
+            <div style="min-width:195px;font-size:12px;line-height:1.4;">
               <div style="font-weight:800;color:#2E1A12;font-size:13px;">${escaparHTML(c.nombre)}</div>
+              <div style="color:#633A29;font-size:11px;">Zona: ${escaparHTML(c.zona || 'General')}</div>
               <div style="margin-top:4px;font-weight:800;color:${tieneDeuda ? '#9E3E26' : '#1F6347'};">
-                Pendiente: ${formatearMoneda(res.deudaPendiente)}
+                ${tieneDeuda ? 'Debe: ' + formatearMoneda(res.deudaPendiente) : 'Debe: $0.00 (Al día)'}
               </div>
               <div style="margin-top:8px;display:flex;flex-direction:column;gap:5px;">
                 <button type="button" onclick="window.__laColmenaRutaDesdePin('${cliIdEsc}')" style="width:100%;padding:6px 8px;border-radius:10px;background:#287D5A;color:#FFFFFF;font-weight:800;font-size:11px;cursor:pointer;border:none;">
-                  Marcar ruta
+                  Marcar ruta desde mi ubicación
                 </button>
                 <button type="button" onclick="window.__laColmenaEliminarPin('${cliIdEsc}')" style="width:100%;padding:6px 8px;border-radius:10px;background:#FCECE8;color:#9E3E26;font-weight:800;font-size:11px;cursor:pointer;border:1px solid rgba(158,62,38,0.35);">
-                  Eliminar ubicación
+                  🗑 Eliminar ubicación
                 </button>
               </div>
             </div>
           `);
 
           marker.addTo(capaMarcadoresLeaflet);
-          bounds.push([origLat, origLng]);
+          bounds.push([c.lat, c.lng]);
         });
 
         renderUbicacionesUsuariosEnMapa();
-        renderCapaRecorridoOfflineSiAplica();
 
         if (bodegaRutaSeleccionadaId) {
           trazarRutaEnLaApp(false);
@@ -7008,14 +6723,6 @@
       window.addEventListener('online', () => {
         if (usuarioActual && usuarioActual.tipo === 'nube') {
           sincronizarConNube(true);
-        }
-        renderCapaRecorridoOfflineSiAplica();
-      });
-
-      window.addEventListener('offline', () => {
-        renderCapaRecorridoOfflineSiAplica();
-        if (mapaLeafletInstance && window.__laColmenaCapaOffline && !mapaLeafletInstance.hasLayer(window.__laColmenaCapaOffline)) {
-          window.__laColmenaCapaOffline.addTo(mapaLeafletInstance);
         }
       });
     }
