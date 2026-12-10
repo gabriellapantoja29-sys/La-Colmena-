@@ -6256,12 +6256,24 @@
         }).addTo(capaMarcadoresLeaflet);
 
         marker.bindPopup(`
-          <div style="font-size:12px;line-height:1.4;">
+          <div style="font-size:12px;line-height:1.4;min-width:175px;">
             <strong>${escaparHTML(c.nombre)}</strong><br/>
             <span>Zona: ${escaparHTML(c.zona || 'General')}</span><br/>
             <span>Estado: <strong>${res.deudaPendiente > 0 ? 'Debe ' + formatearMoneda(res.deudaPendiente) : 'Al día'}</strong></span><br/>
-            <div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">
-              <a href="${escaparHTML(urlMaps)}" target="_blank" rel="noopener noreferrer" style="color:#1F6347;font-weight:700;text-decoration:underline;">Google Maps</a>
+            <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button
+                type="button"
+                data-action="ver-ruta-bodega"
+                data-cliente-id="${escaparHTML(c.id)}"
+                style="background:#287D5A;color:#FFFFFF;border:none;border-radius:8px;padding:5px 9px;font-size:11px;font-weight:800;cursor:pointer;"
+              >Marcar ruta</button>
+              <button
+                type="button"
+                data-action="quitar-marca-mapa-bodega"
+                data-cliente-id="${escaparHTML(c.id)}"
+                style="background:#FCECE8;color:#9E3E26;border:1px solid rgba(212,96,67,0.35);border-radius:8px;padding:5px 9px;font-size:11px;font-weight:800;cursor:pointer;"
+              >Eliminar ubicación</button>
+              <a href="${escaparHTML(urlMaps)}" target="_blank" rel="noopener noreferrer" style="color:#1F6347;font-weight:700;text-decoration:underline;font-size:11px;margin-left:2px;">Google Maps</a>
             </div>
           </div>
         `);
