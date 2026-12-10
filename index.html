@@ -6598,8 +6598,9 @@
         ? pendientesDetalle.join('\n')
         : '• Cuenta al día / Sin ítems pendientes';
 
+      const saludoDestinatario = (cli.encargado && cli.encargado.trim()) ? cli.encargado.trim() : 'estimado(a)';
       const mensaje = [
-        `Hola ${cli.encargado || cli.nombre}, le saludamos de *La Colmena*.`,
+        `Hola ${saludoDestinatario}, le saludamos de *La Colmena*.`,
         ``,
         `Detalle de ítems:`,
         detalleTexto,
