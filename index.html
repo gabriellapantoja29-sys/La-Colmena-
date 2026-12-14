@@ -2546,15 +2546,19 @@
         ...(local.ubicacionesUsuarios || {})
       };
 
-      const invBase = tsLocal >= tsNube ? local.inventarioSemanal : nube.inventarioSemanal;
-      const invOtro = tsLocal >= tsNube ? nube.inventarioSemanal : local.inventarioSemanal;
+      const invLoc = local.inventarioSemanal || {};
+      const invNub = nube.inventarioSemanal || {};
+      const tsInvLoc = parsearFechaBitacoraMs(invLoc.actualizadoEn) || (invLoc.actualizadoEn ? Date.parse(invLoc.actualizadoEn) : 0) || (tsLocal >= tsNube ? tsLocal : 0);
+      const tsInvNub = parsearFechaBitacoraMs(invNub.actualizadoEn) || (invNub.actualizadoEn ? Date.parse(invNub.actualizadoEn) : 0) || (tsNube > tsLocal ? tsNube : 0);
+      const invBase = tsInvLoc >= tsInvNub ? invLoc : invNub;
+      const invOtro = tsInvLoc >= tsInvNub ? invNub : invLoc;
+      const mismaSemanaInv = Boolean(invBase?.fechaInicio && invOtro?.fechaInicio && invBase.fechaInicio === invOtro.fechaInicio);
       const invCombinado = {
         fechaInicio: invBase?.fechaInicio || invOtro?.fechaInicio || '',
-        nota: invBase?.nota || invOtro?.nota || '',
-        cantidades: {
-          ...((invOtro && invOtro.cantidades) || {}),
-          ...((invBase && invBase.cantidades) || {})
-        },
+        nota: invBase?.nota !== undefined ? invBase.nota : (invOtro?.nota || ''),
+        cantidades: mismaSemanaInv
+          ? { ...((invBase && invBase.cantidades) || {}) }
+          : { ...((invOtro && invOtro.cantidades) || {}), ...((invBase && invBase.cantidades) || {}) },
         actualizadoPor: invBase?.actualizadoPor || invOtro?.actualizadoPor || '',
         actualizadoEn: invBase?.actualizadoEn || invOtro?.actualizadoEn || ''
       };
@@ -4770,37 +4774,42 @@
       }
 
       if (inputsBox) {
-        if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
-          inputsBox.innerHTML = `
-            <div class="sm:col-span-2 text-xs text-tierra-600 py-2">
-              Primero crea tus productos en la pestaña <strong>Productos</strong> para poder cargar cantidades semanales.
-            </div>
-          `;
-        } else {
-          const cants = (estadoApp.inventarioSemanal && estadoApp.inventarioSemanal.cantidades) || {};
-          inputsBox.innerHTML = estadoApp.productos.map((p) => {
-            const val = Math.max(0, Number(cants[p.id]) || 0);
-            return `
-              <div class="rounded-xl bg-white border border-tierra-200 px-3 py-2 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-xs font-extrabold text-tierra-900 truncate">${escaparHTML(p.nombre)}</div>
-                  <div class="text-[10px] text-tierra-600">${formatearMoneda(p.precio)} c/u</div>
-                </div>
-                <input
-                  type="number"
-                  min="0"
-                  step="1"
-                  data-inv-prod-id="${escaparHTML(p.id)}"
-                  value="${val}"
-                  class="inp-inv-semanal w-20 rounded-xl border border-tierra-200 bg-crema-50 px-2.5 py-1.5 text-right text-xs sm:text-sm font-extrabold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
-                />
+        const editorAbierto = !document.getElementById('contenedorEditorInventario')?.classList.contains('hidden');
+        const tieneInputsYa = inputsBox.querySelectorAll('.inp-inv-semanal').length > 0;
+        const algunoEnfocado = Boolean(inputsBox.contains(document.activeElement));
+        if (!editorAbierto || !tieneInputsYa || !algunoEnfocado) {
+          if (!Array.isArray(estadoApp.productos) || estadoApp.productos.length === 0) {
+            inputsBox.innerHTML = `
+              <div class="sm:col-span-2 text-xs text-tierra-600 py-2">
+                Primero crea tus productos en la pestaña <strong>Productos</strong> para poder cargar cantidades semanales.
               </div>
             `;
-          }).join('');
+          } else {
+            const cants = (estadoApp.inventarioSemanal && estadoApp.inventarioSemanal.cantidades) || {};
+            inputsBox.innerHTML = estadoApp.productos.map((p) => {
+              const val = Math.max(0, Number(cants[p.id]) || 0);
+              return `
+                <div class="rounded-xl bg-white border border-tierra-200 px-3 py-2 flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-xs font-extrabold text-tierra-900 truncate">${escaparHTML(p.nombre)}</div>
+                    <div class="text-[10px] text-tierra-600">${formatearMoneda(p.precio)} c/u</div>
+                  </div>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    data-inv-prod-id="${escaparHTML(p.id)}"
+                    value="${val}"
+                    class="inp-inv-semanal w-20 rounded-xl border border-tierra-200 bg-crema-50 px-2.5 py-1.5 text-right text-xs sm:text-sm font-extrabold text-tierra-900 focus:outline-none focus:ring-2 focus:ring-terracota-500"
+                  />
+                </div>
+              `;
+            }).join('');
+          }
         }
       }
 
-      if (inpFecha && !inpFecha.value) {
+      if (inpFecha && (!inpFecha.value || document.getElementById('contenedorEditorInventario')?.classList.contains('hidden'))) {
         inpFecha.value = info.fechaInicio || obtenerClaveSemanaLunesYYYYMMDD(obtenerFechaHoyLocalYYYYMMDD());
       }
       if (inpNota && document.getElementById('contenedorEditorInventario')?.classList.contains('hidden')) {
@@ -4924,6 +4933,7 @@
         actualizadoPor: actor,
         actualizadoEn: ahora
       };
+      estadoApp.updatedAt = Math.max(Number(estadoApp.updatedAt) || 0, Date.now());
 
       abrirEditorInventarioSemanal(false);
       await persistirCambios(`Carga semanal guardada (Semana Lun–Dom desde ${formatearFechaLegible(fechaInicio)}).`);
@@ -4942,6 +4952,7 @@
         actualizadoPor: actor,
         actualizadoEn: obtenerFechaHoraActual()
       };
+      estadoApp.updatedAt = Math.max(Number(estadoApp.updatedAt) || 0, Date.now());
 
       const inpFecha = document.getElementById('inputFechaInicioSemana');
       const inpNota = document.getElementById('inputNotaSemana');
