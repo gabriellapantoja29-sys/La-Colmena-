@@ -920,13 +920,7 @@
               Toca una bodega para ver su historial vertical, alternar Pagado/Pendiente o cobrar por WhatsApp.
             </p>
           </div>
-          <button
-            type="button"
-            data-action="toggle-form-cliente"
-            class="w-full sm:w-auto px-4 py-3 rounded-2xl bg-terracota-600 hover:bg-terracota-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition cursor-pointer"
-          >
-            + Nueva Bodega
-          </button>
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto"><button type="button" data-action="exportar-deudores-wa" class="w-full sm:w-auto px-4 py-3 rounded-2xl bg-salvia-600 hover:bg-salvia-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition cursor-pointer">WhatsApp Deudores</button><button type="button" data-action="toggle-form-cliente" class="w-full sm:w-auto px-4 py-3 rounded-2xl bg-terracota-600 hover:bg-terracota-700 active:scale-[0.99] text-white text-sm font-extrabold shadow-sm transition cursor-pointer">+ Nueva Bodega</button></div>
         </div>
 
         <!-- Formulario Desplegable Crear / Editar Bodega -->
@@ -6601,6 +6595,52 @@
       `).join('');
     }
 
+    function exportarDeudoresWhatsApp() {
+      const deudores = [];
+      let totalGeneralDeuda = 0;
+
+      (estadoApp.clientes || []).forEach((cli) => {
+        const itemsPendientes = [];
+        let totalCliente = 0;
+
+        (cli.ventas || []).forEach((v) => {
+          (v.items || []).forEach((it) => {
+            if (it.estado !== 'PAGADO') {
+              const cant = Number(it.cantidad) || 1;
+              const sub = cant * (Number(it.precioUnitario) || 0);
+              totalCliente += sub;
+              itemsPendientes.push(`- ${it.nombre} x${cant} (${formatearMoneda(sub)})`);
+            }
+          });
+        });
+
+        if (totalCliente > 0.005) {
+          totalGeneralDeuda += totalCliente;
+          deudores.push(
+            `*${cli.nombre}*\n` +
+            itemsPendientes.join('\n') +
+            `\nTotal: *${formatearMoneda(totalCliente)}*`
+          );
+        }
+      });
+
+      if (deudores.length === 0) {
+        mostrarToast('No hay clientes con deuda pendiente.', 'info');
+        return;
+      }
+
+      const mensaje = [
+        '*Clientes con deuda pendiente — La Colmena*',
+        '',
+        deudores.join('\n\n'),
+        '',
+        `Total general por cobrar: *${formatearMoneda(totalGeneralDeuda)}*`
+      ].join('\n');
+
+      const url = `https://wa.me/?text=${encodeURIComponent(mensaje)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
     function abrirModalWhatsApp(clienteId) {
       const cli = estadoApp.clientes.find((c) => c.id === clienteId);
       if (!cli) return;
@@ -6913,6 +6953,8 @@
           const cliId = target.getAttribute('data-cliente-id');
           cambiarVista('nueva-venta');
           prepararVistaNuevaVenta(cliId);
+        } else if (action === 'exportar-deudores-wa') {
+          exportarDeudoresWhatsApp();
         } else if (action === 'abrir-wa') {
           const cliId = target.getAttribute('data-cliente-id');
           if (cliId) abrirModalWhatsApp(cliId);
