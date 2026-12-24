@@ -5316,7 +5316,8 @@
       });
 
       return new CacheableTileLayer(urlTemplate, {
-        maxZoom: 20,
+        minZoom: 1,
+        maxZoom: 22,
         maxNativeZoom: 19,
         crossOrigin: true,
         ...options
@@ -5499,17 +5500,27 @@
             actualizadoEn: obtenerFechaHoraActual()
           };
 
+          guardarEstadoLocal();
           if (mapaLeafletInstance) {
             renderUbicacionesUsuariosEnMapa();
           }
 
           const ahora = Date.now();
-          if (ahora - ultimoEnvioUbicacionRT > 15000) {
+          if (ahora - ultimoEnvioUbicacionRT > 5000) {
             ultimoEnvioUbicacionRT = ahora;
             if (typeof navigator !== 'undefined' && navigator.onLine === false) {
               encolarAccionMapaOffline({ tipo: 'ubicacion_usuario', claveUsuario, lat: latFija, lng: lngFija });
-            } else {
-              await persistirCambios('');
+            } else if (usuarioActual && usuarioActual.tipo === 'nube') {
+              marcarPendienteSync(true);
+              if (timerSyncNube) clearTimeout(timerSyncNube);
+              timerSyncNube = setTimeout(async () => {
+                timerSyncNube = null;
+                if (!firebaseDbInstance || !window.__laColmenaFb) {
+                  await inicializarFirebaseSiHayConfig();
+                  suscribirNubeSiAplica();
+                }
+                await sincronizarConNube(false);
+              }, 120);
             }
           }
         },
@@ -5530,9 +5541,17 @@
         mapaLeafletInstance = L.map(mapEl, {
           center: [10.025, -67.488],
           zoom: 14,
-          maxZoom: 20,
-          zoomControl: true
+          minZoom: 1,
+          maxZoom: 22,
+          zoomControl: true,
+          scrollWheelZoom: true,
+          touchZoom: true,
+          doubleClickZoom: true,
+          boxZoom: true,
+          zoomSnap: 0.5,
+          zoomDelta: 0.5
         });
+        mapaLeafletInstance._yaAjustoVistaInicial = false;
 
         const capaCallesNitidasGoogle = crearCapaCacheable('google_street', 'https://mt1.google.com/vt/lyrs=m&x={x}&y={y}&z={z}', {
           attribution: '&copy; Google Maps'
@@ -6294,10 +6313,14 @@
 
       if (map._evitarFitBoundsTrasMarcar) {
         map._evitarFitBoundsTrasMarcar = false;
-      } else if (bounds.length === 1) {
-        map.setView(bounds[0], 16);
-      } else if (bounds.length > 1) {
-        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+      } else if (!map._yaAjustoVistaInicial) {
+        if (bounds.length === 1) {
+          map.setView(bounds[0], 16);
+          map._yaAjustoVistaInicial = true;
+        } else if (bounds.length > 1) {
+          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+          map._yaAjustoVistaInicial = true;
+        }
       }
     }
 
