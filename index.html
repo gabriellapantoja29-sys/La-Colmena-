@@ -5522,28 +5522,6 @@
           attribution: '&copy; Google Maps'
         });
 
-        const capaSateliteBase = crearCapaCacheable('esri_sat', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri World Imagery'
-        });
-
-        const capaNombresSatelite = crearCapaCacheable('esri_labels', 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri'
-        });
-
-        const grupoHibridoSateliteCalles = L.layerGroup([capaSateliteBase, capaNombresSatelite]);
-
-        const capaCallesEsri = crearCapaCacheable('esri_street', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri'
-        });
-
-        const capaCallesOSM = crearCapaCacheable('osm_nitido', 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          attribution: '&copy; OpenStreetMap'
-        });
-
-        const capaSateliteEsri = crearCapaCacheable('esri_sat_solo', 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-          attribution: '&copy; Esri World Imagery'
-        });
-
         const CapaSinInternetRuta = L.Layer.extend({
           onAdd: function (map) {
             this._map = map;
@@ -5572,16 +5550,12 @@
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           capaSinInternetVerRuta.addTo(mapaLeafletInstance);
         } else {
-          capaCallesOSM.addTo(mapaLeafletInstance);
+          capaCallesNitidasGoogle.addTo(mapaLeafletInstance);
         }
 
         L.control.layers(
           {
             'Calles Nítidas (Google)': capaCallesNitidasGoogle,
-            'Híbrido Satélite + Calles': grupoHibridoSateliteCalles,
-            'Calles Esri': capaCallesEsri,
-            'Calles OSM': capaCallesOSM,
-            'Satélite (Esri)': capaSateliteEsri,
             'Sin Internet (Ver Ruta)': capaSinInternetVerRuta
           },
           null,
@@ -5866,35 +5840,73 @@
       const map = asegurarMapaLeaflet();
       if (!map || typeof L === 'undefined') return;
 
-      const dibujarLinea = (origenLatLng) => {
+      const dibujarLinea = async (origenLatLng) => {
         if (!capaRutaLeaflet) {
           capaRutaLeaflet = L.layerGroup().addTo(map);
         }
         capaRutaLeaflet.clearLayers();
 
         const destinoLatLng = [coordsDest.lat, coordsDest.lng];
-        const puntos = origenLatLng ? [origenLatLng, destinoLatLng] : [destinoLatLng];
+        const detalleEl = document.getElementById('detalleRutaActiva');
 
         if (origenLatLng) {
-          L.polyline(puntos, {
-            color: '#3B2316',
-            weight: 5,
-            opacity: 0.88,
-            dashArray: '8, 8'
-          }).addTo(capaRutaLeaflet);
+          let rutaPorViaTrazada = false;
 
-          const distKm = calcularDistanciaKm(origenLatLng[0], origenLatLng[1], destinoLatLng[0], destinoLatLng[1]);
-          const distTxt = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(2)} km`;
-          const minsEstimados = Math.max(1, Math.round((distKm / 28) * 60));
+          if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+            try {
+              const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${origenLatLng[1]},${origenLatLng[0]};${destinoLatLng[1]},${destinoLatLng[0]}?overview=full&geometries=geojson`;
+              const resp = await fetch(osrmUrl);
+              if (resp.ok) {
+                const data = await resp.json();
+                if (data && data.code === 'Ok' && Array.isArray(data.routes) && data.routes.length > 0) {
+                  const route = data.routes[0];
+                  const coordsRuta = route.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+                  const poly = L.polyline(coordsRuta, {
+                    color: '#2563EB',
+                    weight: 6,
+                    opacity: 0.92,
+                    lineCap: 'round',
+                    lineJoin: 'round'
+                  }).addTo(capaRutaLeaflet);
 
-          const detalleEl = document.getElementById('detalleRutaActiva');
-          if (detalleEl) {
-            detalleEl.textContent = `Ruta trazada en la app · Distancia: ${distTxt} (~${minsEstimados} min en moto/carro).`;
+                  const distKm = route.distance / 1000;
+                  const distTxt = distKm < 1 ? `${Math.round(route.distance)} m` : `${distKm.toFixed(2)} km`;
+                  const minsEstimados = Math.max(1, Math.round(route.duration / 60));
+
+                  if (detalleEl) {
+                    detalleEl.textContent = `Ruta por la vía · Distancia: ${distTxt} (~${minsEstimados} min en moto/carro).`;
+                  }
+
+                  if (centrarVista) {
+                    map.fitBounds(poly.getBounds(), { padding: [45, 45], maxZoom: 17 });
+                  }
+                  rutaPorViaTrazada = true;
+                }
+              }
+            } catch (e) {}
           }
 
-          if (centrarVista) {
-            const bounds = L.latLngBounds([origenLatLng, destinoLatLng]);
-            map.fitBounds(bounds, { padding: [45, 45], maxZoom: 17 });
+          if (!rutaPorViaTrazada) {
+            const puntos = [origenLatLng, destinoLatLng];
+            L.polyline(puntos, {
+              color: '#3B2316',
+              weight: 5,
+              opacity: 0.88,
+              dashArray: '8, 8'
+            }).addTo(capaRutaLeaflet);
+
+            const distKm = calcularDistanciaKm(origenLatLng[0], origenLatLng[1], destinoLatLng[0], destinoLatLng[1]);
+            const distTxt = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${distKm.toFixed(2)} km`;
+            const minsEstimados = Math.max(1, Math.round((distKm / 28) * 60));
+
+            if (detalleEl) {
+              detalleEl.textContent = `Ruta trazada en la app (sin conexión a vías) · Distancia: ${distTxt} (~${minsEstimados} min en moto/carro).`;
+            }
+
+            if (centrarVista) {
+              const bounds = L.latLngBounds([origenLatLng, destinoLatLng]);
+              map.fitBounds(bounds, { padding: [45, 45], maxZoom: 17 });
+            }
           }
         } else if (centrarVista) {
           map.setView(destinoLatLng, 16, { animate: true });
@@ -6023,16 +6035,26 @@
       const ubMap = estadoApp.ubicacionesUsuarios || {};
       const actualKey = (usuarioActual?.email || 'Modo Local').toLowerCase();
 
-      const entriesUsuarios = Object.entries(ubMap)
+      const usuariosUnicosMap = new Map();
+      Object.entries(ubMap)
         .filter(([, info]) => info && Number.isFinite(parseFloat(info.lat)) && Number.isFinite(parseFloat(info.lng)))
-        .map(([clave, info]) => ({
-          clave,
-          usuario: info.usuario || clave,
-          latU: Number(parseFloat(info.lat).toFixed(6)),
-          lngU: Number(parseFloat(info.lng).toFixed(6)),
-          accuracy: Number.isFinite(Number(info.accuracy)) ? Math.round(Number(info.accuracy)) : null,
-          actualizadoEn: info.actualizadoEn || ''
-        }));
+        .forEach(([clave, info]) => {
+          const nombreUsuario = String(info.usuario || clave || 'Usuario').trim();
+          const claveUnica = nombreUsuario.toLowerCase();
+          const candidato = {
+            clave,
+            usuario: nombreUsuario,
+            latU: Number(parseFloat(info.lat).toFixed(6)),
+            lngU: Number(parseFloat(info.lng).toFixed(6)),
+            accuracy: Number.isFinite(Number(info.accuracy)) ? Math.round(Number(info.accuracy)) : null,
+            actualizadoEn: info.actualizadoEn || ''
+          };
+          const previo = usuariosUnicosMap.get(claveUnica);
+          if (!previo || String(candidato.actualizadoEn).localeCompare(String(previo.actualizadoEn)) >= 0) {
+            usuariosUnicosMap.set(claveUnica, candidato);
+          }
+        });
+      const entriesUsuarios = Array.from(usuariosUnicosMap.values());
 
       entriesUsuarios.forEach((u) => {
         const esActual = u.clave.toLowerCase() === actualKey;
