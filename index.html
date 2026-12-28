@@ -1417,22 +1417,6 @@
           </div>
         </div>
 
-        <div class="bg-crema-50 rounded-3xl p-4 border border-tierra-200 shadow-2xs space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <h3 class="text-xs sm:text-sm font-extrabold text-tierra-900">
-              Ubicación de cada usuario en ruta
-            </h3>
-            <button
-              type="button"
-              data-action="centrar-mi-ubicacion"
-              class="px-3 py-1.5 rounded-xl bg-salvia-600 hover:bg-salvia-700 text-white text-[11px] font-extrabold cursor-pointer"
-            >
-              Actualizar mi ubicación
-            </button>
-          </div>
-          <div id="listaUbicacionesUsuariosMapa" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"></div>
-        </div>
-
         <div id="listaPuntosGPS" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
       </section>
 
@@ -5328,8 +5312,8 @@
     }
 
     function crearIconoPinUsuario(esActual) {
-      const colorFondo = esActual ? '#1E88E5' : '#2A81CB';
-      const colorBorde = esActual ? '#0D47A1' : '#1B5A96';
+      const colorFondo = esActual ? '#DC2626' : '#EF4444';
+      const colorBorde = esActual ? '#7F1D1D' : '#991B1B';
       return L.divIcon({
         className: 'colmena-pin-wrapper',
         iconSize: [23, 30],
@@ -6065,55 +6049,7 @@
           `);
       });
 
-      const listaMapaUsuarios = document.getElementById('listaUbicacionesUsuariosMapa');
-      if (listaMapaUsuarios) {
-        if (entriesUsuarios.length === 0) {
-          const actorActual = usuarioActual?.email || 'Modo Local';
-          listaMapaUsuarios.innerHTML = `
-            <div class="sm:col-span-2 rounded-2xl bg-crema-100 border border-tierra-200 p-3 text-tierra-700">
-              <span class="font-extrabold text-tierra-900">${escaparHTML(actorActual)}</span> · Toca <strong>"Actualizar mi ubicación"</strong> o <strong>"Ubicarme"</strong> para mostrar tu ubicación exacta aquí y en el mapa.
-            </div>
-          `;
-        } else {
-          listaMapaUsuarios.innerHTML = entriesUsuarios.map((u) => {
-            const esActual = u.clave.toLowerCase() === actualKey;
-            const linkMaps = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(u.latU + ',' + u.lngU)}`;
-            return `
-              <div class="rounded-2xl bg-white border border-tierra-200 p-3 flex items-center justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="font-extrabold text-tierra-900 truncate flex items-center gap-1.5">
-                    <span>${escaparHTML(u.usuario)}</span>
-                    ${esActual ? '<span class="px-2 py-0.5 rounded-full text-[10px] bg-salvia-100 text-salvia-700">Tú</span>' : ''}
-                  </div>
-                  <div class="text-[11px] text-tierra-700 font-semibold">
-                    ${u.latU}, ${u.lngU}${u.accuracy !== null ? ` · ±${u.accuracy}m` : ''}
-                  </div>
-                  ${u.actualizadoEn ? `<div class="text-[10px] text-tierra-600">${escaparHTML(u.actualizadoEn)}</div>` : ''}
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    data-action="ver-usuario-en-mapa"
-                    data-lat="${u.latU}"
-                    data-lng="${u.lngU}"
-                    class="px-2.5 py-1.5 rounded-xl bg-miel-100 hover:bg-miel-600/20 text-miel-600 text-[11px] font-extrabold cursor-pointer"
-                  >
-                    Centrar
-                  </button>
-                  <a
-                    href="${escaparHTML(linkMaps)}"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="px-2.5 py-1.5 rounded-xl bg-tierra-900 hover:bg-tierra-800 text-crema-50 text-[11px] font-bold"
-                  >
-                    Maps
-                  </a>
-                </div>
-              </div>
-            `;
-          }).join('');
-        }
-      }
+
     }
 
     function registrarUbicacionAutomaticaUsuarioAlEntrar() {
@@ -6294,10 +6230,13 @@
 
       if (map._evitarFitBoundsTrasMarcar) {
         map._evitarFitBoundsTrasMarcar = false;
-      } else if (bounds.length === 1) {
-        map.setView(bounds[0], 16);
-      } else if (bounds.length > 1) {
-        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+      } else if (!map._yaInicializadoVista) {
+        map._yaInicializadoVista = true;
+        if (bounds.length === 1) {
+          map.setView(bounds[0], 16);
+        } else if (bounds.length > 1) {
+          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 16 });
+        }
       }
     }
 
